@@ -1,0 +1,1385 @@
+/* ============================================================================
+   바로웹 시연용 정적 데모 (GitHub Pages)
+   - 서버(Flask) 없이 화면이 그대로 돌아가도록 window.fetch 를 가로채
+     /api/... 요청을 브라우저 안(in-memory + localStorage)에서 처리한다.
+   - 실제 개인정보 없음. 아래 샘플은 모두 가상의 이름·번호다.
+   ==========================================================================*/
+(function () {
+  'use strict';
+  if (window.__BW_DEMO__) return;
+  window.__BW_DEMO__ = true;
+
+  var DATA = window.BW_DEMO_DATA || { templates: [], categories: [], menus: {} };
+  var KEY = 'baroweb_demo_db_v1';
+  var TPL = {};
+  for (var ti = 0; ti < DATA.templates.length; ti++) TPL[DATA.templates[ti].id] = DATA.templates[ti];
+  var DEFAULT_SLOTS = DATA.defaultSlots || '10:00,11:00,13:00,14:00,15:00,16:00,17:00,18:00';
+  var DEFAULT_CALLOUT = DATA.defaultCallout || '기본 출장비 20,000원 · 작업 전 견적 안내';
+  var DEFAULT_DELIVERY = { fee: 3000, free_min: 20000, base_km: 2.0, extra_unit_m: 500, extra_fee: 500, max_km: 5.0 };
+
+  /* ------------------------------------------------------------------ utils */
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function kstNow() { return new Date(Date.now() + 9 * 3600 * 1000); }
+  function todayIso() {
+    var d = kstNow();
+    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
+  }
+  function nowStr() {
+    var d = kstNow();
+    return todayIso() + ' ' + pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes()) + ':' + pad2(d.getUTCSeconds());
+  }
+  function addYear(iso) {
+    var p = String(iso || todayIso()).split('-');
+    var y = parseInt(p[0], 10) + 1;
+    return y + '-' + p[1] + '-' + p[2];
+  }
+  function validDate(v) { return /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')); }
+  function daysLeft(iso) {
+    if (!validDate(iso)) return null;
+    var a = Date.parse(iso + 'T00:00:00+09:00');
+    if (isNaN(a)) return null;
+    var b = Date.parse(todayIso() + 'T00:00:00+09:00');
+    return Math.round((a - b) / 86400000);
+  }
+  function str(v) { return v === null || v === undefined ? '' : String(v).trim(); }
+  function toInt(v) {
+    if (v === null || v === undefined || v === '') return null;
+    var n = parseInt(String(v).replace(/[,\s원]/g, ''), 10);
+    return isNaN(n) ? null : n;
+  }
+  function esc(v) {
+    return String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function won(n) { return Number(n || 0).toLocaleString('ko-KR') + '원'; }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+  function parseSlots(raw) {
+    var parts = Array.isArray(raw) ? raw : String(raw || '').split(/[,\n\/]+/);
+    var out = [];
+    for (var i = 0; i < parts.length; i++) {
+      var m = /^(\d{1,2}):(\d{2})$/.exec(String(parts[i]).trim());
+      if (!m) continue;
+      var h = parseInt(m[1], 10), mi = parseInt(m[2], 10);
+      if (h > 23 || mi > 59) continue;
+      var s = pad2(h) + ':' + pad2(mi);
+      if (out.indexOf(s) < 0) out.push(s);
+    }
+    if (!out.length) return DEFAULT_SLOTS.split(',');
+    return out.slice(0, 24);
+  }
+
+  function calcDeliveryFee(subtotal, km, s) {
+    var fee = Number(s.delivery_fee || 0);
+    var freeMin = Number(s.free_delivery_min || 0);
+    if (freeMin > 0 && subtotal >= freeMin) fee = 0;
+    var base = Number(s.base_radius_km || 0);
+    var unit = Number(s.extra_unit_m || 0);
+    var extra = Number(s.extra_fee || 0);
+    if (km > base && unit > 0 && extra > 0) {
+      var units = Math.ceil((km - base) * 1000 / unit - 1e-9);
+      if (units > 0) fee += units * extra;
+    }
+    return Math.max(0, fee);
+  }
+
+  function normMenu(list) {
+    var out = [];
+    for (var i = 0; i < list.length && i < 40; i++) {
+      var it = list[i] || {};
+      out.push({
+        id: 'm' + out.length, name: str(it.name).slice(0, 40), desc: str(it.desc).slice(0, 120),
+        price: Math.max(0, toInt(it.price) || 0), image: str(it.image).indexOf('data:image/') === 0 ? it.image : ''
+      });
+    }
+    return out;
+  }
+
+  /* ------------------------------------------------------------------- seed */
+  function menuOf(list) {
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      out.push({ id: 'm' + i, name: list[i][0], desc: list[i][1], price: list[i][2], image: '' });
+    }
+    return out;
+  }
+
+  function seed() {
+    var now = nowStr();
+    var today = todayIso();
+    var purchased = '2026-03-02';
+    var base = function (o) {
+      return {
+        logo_image: '', cover_image: '', notice: '', closed_days: '',
+        delivery_fee: DEFAULT_DELIVERY.fee, free_delivery_min: DEFAULT_DELIVERY.free_min,
+        base_radius_km: DEFAULT_DELIVERY.base_km, extra_unit_m: DEFAULT_DELIVERY.extra_unit_m,
+        extra_fee: DEFAULT_DELIVERY.extra_fee, max_radius_km: DEFAULT_DELIVERY.max_km,
+        reserve_slots: DEFAULT_SLOTS, callout_fee: DEFAULT_CALLOUT, callout_area: '',
+        custom_domain: '', billing_memo: '', biz_owner: '', biz_number: '',
+        owner_pin: '1234', purchased_at: purchased, expires_at: addYear(purchased),
+        company: '', created_at: now, updated_at: now
+      };
+    };
+    function store(o) {
+      var s = base(o);
+      for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) s[k] = o[k];
+      return s;
+    }
+
+    var agencies = [
+      {
+        id: 1, name: '한빛파트너', region: '서울 강남·서초', manager: '이한빛', phone: '010-0000-1001',
+        memo: '강남·서초 지역 담당 파트너 (시연용 가상 데이터)', cover_image: '', logo_image: '',
+        theme: 'blue', partner_pin: '1234', status: 'active', created_at: now, updated_at: now
+      },
+      {
+        id: 2, name: '새봄파트너', region: '경기 성남·분당', manager: '박새봄', phone: '010-0000-1002',
+        memo: '성남·분당 지역 담당 파트너 (시연용 가상 데이터)', cover_image: '', logo_image: '',
+        theme: 'emerald', partner_pin: '1234', status: 'active', created_at: now, updated_at: now
+      }
+    ];
+
+    var stores = [
+      store({
+        id: 1, name: '청담분식', industry: '한식·분식', template: 'korean', agency_id: 1, status: 'active',
+        phone: '010-0000-2001', region: '서울 강남구 청담동', address: '서울 강남구 청담동 00-0 1층',
+        tagline: '매일 아침 직접 끓이는 국물, 청담동 점심',
+        description: '떡볶이·김밥·라볶이를 매일 아침 직접 만들어 내는 동네 분식집입니다.',
+        hours: '매일 10:00 ~ 21:00 (브레이크 15:00~16:30)',
+        price_note: '모든 메뉴 현장 결제 · 포장 주문도 환영합니다.',
+        notice: '점심 12시~1시는 주문이 몰립니다. 20분 정도 여유 있게 주문해 주세요.',
+        closed_days: '매주 일요일',
+        menu: menuOf([
+          ['떡볶이', '직접 만든 고추장 양념, 쌀떡 사용', 4500],
+          ['김밥', '당일 아침 조리한 재료로 말아 드립니다', 4000],
+          ['라볶이', '떡볶이 + 라면사리 + 삶은 계란', 6000],
+          ['순대', '돼지창 순대, 소금·양념장 제공', 5000],
+          ['어묵국', '사각 어묵 4장, 국물 리필 가능', 2000]
+        ]),
+        sale_price: 300000, domain_cost: 15000, biz_owner: '정청담', biz_number: '000-00-00001',
+        billing_memo: '연 결제 (시연용)'
+      }),
+      store({
+        id: 2, name: '다온헤어', industry: '미용·헤어', template: 'hair', agency_id: 1, status: 'active',
+        phone: '010-0000-2002', region: '서울 서초구 반포동', address: '서울 서초구 반포대로 00, 2층',
+        tagline: '차분하게, 오래 가는 스타일',
+        description: '1:1 예약제로 운영합니다. 상담 후 시술을 시작합니다.',
+        hours: '화~일 10:00 ~ 20:00', price_note: '시술 전 상담으로 정확한 금액을 안내합니다.',
+        notice: '예약 시간 10분 전에 도착해 주시면 좋습니다.',
+        closed_days: '매주 월요일',
+        menu: menuOf([
+          ['컷', '상담 후 커트 · 샴푸 포함', 25000],
+          ['펌', '모발 상태에 맞춘 펌', 80000],
+          ['염색', '새치 커버 · 전체 염색', 70000],
+          ['클리닉', '손상 모발 집중 케어', 50000]
+        ]),
+        sale_price: 350000, domain_cost: 0, biz_owner: '한가온', biz_number: '000-00-00002'
+      }),
+      store({
+        id: 3, name: '수도브라더스 설비', industry: '하수구·배관', template: 'pipe', agency_id: 2, status: 'active',
+        phone: '010-0000-2003', region: '경기 성남시 분당구', address: '경기 성남시 분당구 판교로 00',
+        tagline: '막힌 하수구·싱크대, 30분 내 출동',
+        description: '못 뚫으면 출장비 0원. 작업 전 정확한 견적을 먼저 안내드립니다.',
+        hours: '연중무휴 24시간', price_note: '기본 통수 6~8만 · 고압세척 15~25만 (부가세 포함)',
+        notice: '급한 일은 전화가 가장 빠릅니다.',
+        menu: menuOf([
+          ['하수구 통수', '싱크대·욕실 배관 통수', 80000],
+          ['변기 통수', '변기 막힘 해소', 70000],
+          ['고압 세척', '배관 내부 고압 세척', 180000]
+        ]),
+        sale_price: 280000, domain_cost: 15000, biz_owner: '서도현', biz_number: '000-00-00003',
+        callout_fee: '기본 출장비 20,000원 · 작업 전 견적 안내', callout_area: '성남·분당·판교'
+      }),
+      store({
+        id: 4, name: '정성세차', industry: '자동차·세차', template: 'carwash', agency_id: null, status: 'active',
+        phone: '010-0000-2004', region: '서울 송파구', address: '서울 송파구 올림픽로 00',
+        tagline: '손세차 한 대를 40분, 끝까지 정성으로',
+        description: '본사 직영 매장입니다. 예약제로 대기 없이 이용하실 수 있습니다.',
+        hours: '매일 09:00 ~ 19:00', price_note: '차량 크기에 따라 금액이 달라질 수 있습니다.',
+        menu: menuOf([
+          ['손세차', '외부 손세차 · 실내 청소', 30000],
+          ['실내 크리닝', '시트·매트·트렁크 청소', 70000],
+          ['유리막 코팅', '6개월 유지 코팅', 150000]
+        ]),
+        sale_price: 250000, domain_cost: 0, biz_owner: '', biz_number: '',
+        billing_memo: '본사 직영 (시연용)'
+      })
+    ];
+
+    // 점주 접수판이 비어 보이지 않도록 오늘 주문 몇 건을 미리 넣어 둔다.
+    var orders = [
+      {
+        id: 1, store_id: 1, order_no: '주문 001', customer_name: '홍길동', customer_phone: '010-0000-9001',
+        address: '서울 강남구 청담동 00-0 3층', delivery_mode: 'delivery', order_type: 'cash',
+        items: [{ menu_id: 'm0', name: '떡볶이', price: 4500, qty: 2 }, { menu_id: 'm1', name: '김밥', price: 4000, qty: 3 }],
+        subtotal: 21000, delivery_fee: 0, distance_km: 1.2, reserve_date: '', reserve_time: '', photo: '',
+        total: 21000, memo: '떡볶이 덜 맵게 부탁드려요', status: 'completed', cancel_reason: '',
+        is_test: false, created_at: today + ' 11:42:10', confirmed_at: today + ' 11:43:02',
+        completed_at: today + ' 12:05:44', cancelled_at: ''
+      },
+      {
+        id: 2, store_id: 1, order_no: '주문 002', customer_name: '성춘향', customer_phone: '010-0000-9002',
+        address: '', delivery_mode: 'pickup', order_type: 'card',
+        items: [{ menu_id: 'm2', name: '라볶이', price: 6000, qty: 1 }, { menu_id: 'm4', name: '어묵국', price: 2000, qty: 2 }],
+        subtotal: 10000, delivery_fee: 0, distance_km: 0, reserve_date: '', reserve_time: '', photo: '',
+        total: 10000, memo: '포장', status: 'confirmed', cancel_reason: '',
+        is_test: false, created_at: today + ' 12:31:55', confirmed_at: today + ' 12:32:30',
+        completed_at: '', cancelled_at: ''
+      },
+      {
+        id: 3, store_id: 1, order_no: '주문 003', customer_name: '임꺽정', customer_phone: '010-0000-9003',
+        address: '서울 강남구 삼성로 00 2층', delivery_mode: 'delivery', order_type: 'cash',
+        items: [{ menu_id: 'm0', name: '떡볶이', price: 4500, qty: 1 }, { menu_id: 'm3', name: '순대', price: 5000, qty: 1 }],
+        subtotal: 9500, delivery_fee: 3500, distance_km: 2.6, reserve_date: '', reserve_time: '', photo: '',
+        total: 13000, memo: '', status: 'new', cancel_reason: '',
+        is_test: false, created_at: today + ' 13:05:18', confirmed_at: '', completed_at: '', cancelled_at: ''
+      }
+    ];
+
+    return {
+      agencies: agencies, stores: stores, orders: orders,
+      settings: { hq_pin: '0000' },
+      seq: { agency: 2, store: 4, order: 3 }
+    };
+  }
+
+  /* --------------------------------------------------------------- storage */
+  var DB = null;
+  function loadDb() {
+    try {
+      var raw = window.localStorage.getItem(KEY);
+      if (raw) {
+        var d = JSON.parse(raw);
+        if (d && d.agencies && d.stores && d.orders) return d;
+      }
+    } catch (e) { /* localStorage 없이도 동작 */ }
+    return null;
+  }
+  function saveDb() {
+    try { window.localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { }
+  }
+  var resetReq = /[?&]reset=1/.test(location.search || '');
+  DB = (!resetReq && loadDb()) || seed();
+  saveDb();
+
+  /* ----------------------------------------------------------- serializers */
+  function findAgency(id) {
+    for (var i = 0; i < DB.agencies.length; i++) if (DB.agencies[i].id === Number(id)) return DB.agencies[i];
+    return null;
+  }
+  function findStore(id) {
+    for (var i = 0; i < DB.stores.length; i++) if (DB.stores[i].id === Number(id)) return DB.stores[i];
+    return null;
+  }
+  function effective(s, ag) {
+    if (s.status === 'paused') return ['paused', 'store'];
+    if (ag && ag.status === 'paused') return ['paused', 'partner'];
+    return ['active', ''];
+  }
+  function agencyPublic(a, storeCount, activeCount) {
+    var total = storeCount || 0, active = activeCount || 0;
+    if (storeCount === undefined) {
+      total = 0; active = 0;
+      for (var i = 0; i < DB.stores.length; i++) {
+        var s = DB.stores[i];
+        if (s.agency_id !== a.id) continue;
+        total++;
+        if (effective(s, a)[0] === 'active') active++;
+      }
+    }
+    return {
+      id: a.id, name: a.name, region: a.region || '', manager: a.manager || '', phone: a.phone || '',
+      memo: a.memo || '', cover_image: a.cover_image || '', logo_image: a.logo_image || '',
+      theme: a.theme || 'blue', has_cover: !!a.cover_image, has_logo: !!a.logo_image,
+      status: a.status, store_count: total, active_store_count: active,
+      pin_is_default: (a.partner_pin || '1234') === '1234',
+      sales_page_size: 18000 + (a.name || '').length * 40,
+      created_at: a.created_at, updated_at: a.updated_at
+    };
+  }
+  function storePublic(s) {
+    var ag = s.agency_id ? findAgency(s.agency_id) : null;
+    var tpl = TPL[s.template] || DATA.templates[0] || { name: '-', category: 'food', category_name: '음식점', biz_type: 'delivery', biz_label: '' };
+    var eff = effective(s, ag);
+    var menu = s.menu || [];
+    return {
+      id: s.id, name: s.name, industry: s.industry || '', template: s.template,
+      template_name: tpl.name, category: tpl.category, category_name: tpl.category_name,
+      biz_type: tpl.biz_type || 'delivery', biz_label: tpl.biz_label || '',
+      agency_id: s.agency_id === undefined ? null : s.agency_id,
+      agency_name: ag ? ag.name : '본사 직영',
+      status: s.status, effective_status: eff[0], paused_by: eff[1],
+      phone: s.phone || '', region: s.region || '', address: s.address || '',
+      tagline: s.tagline || '', description: s.description || '', hours: s.hours || '',
+      price_note: s.price_note || '', menu: menu, menu_count: menu.length,
+      has_cover: !!s.cover_image, purchased_at: s.purchased_at || '', expires_at: s.expires_at || '',
+      custom_domain: s.custom_domain || '', sale_price: Number(s.sale_price || 0),
+      domain_cost: Number(s.domain_cost || 0), billing_memo: s.billing_memo || '',
+      biz_owner: s.biz_owner || '', biz_number: s.biz_number || '',
+      days_left: daysLeft(s.expires_at), page_size: 24000 + (s.name || '').length * 30,
+      created_at: s.created_at, updated_at: s.updated_at
+    };
+  }
+  function storeDetail(s) {
+    var pub = storePublic(s);
+    pub.cover_image = s.cover_image || '';
+    pub.logo_image = s.logo_image || '';
+    pub.notice = s.notice || '';
+    pub.closed_days = s.closed_days || '';
+    pub.delivery = {
+      fee: Number(s.delivery_fee || 0), free_min: Number(s.free_delivery_min || 0),
+      base_km: Number(s.base_radius_km || 0), extra_unit_m: Number(s.extra_unit_m || 0),
+      extra_fee: Number(s.extra_fee || 0), max_km: Number(s.max_radius_km || 0)
+    };
+    pub.reserve_slots = parseSlots(s.reserve_slots);
+    pub.callout_fee = s.callout_fee || '';
+    pub.callout_area = s.callout_area || '';
+    return pub;
+  }
+  function orderPublic(o) { return clone(o); }
+
+  function todaySummary(storeId) {
+    var today = todayIso(), rows = [], i;
+    for (i = 0; i < DB.orders.length; i++) {
+      var o = DB.orders[i];
+      if (o.store_id === Number(storeId) && String(o.created_at).slice(0, 10) === today) rows.push(o);
+    }
+    var real = rows.filter(function (r) { return !r.is_test; });
+    return {
+      date: today, count: real.length,
+      completed: real.filter(function (r) { return r.status === 'completed'; }).length,
+      confirmed: real.filter(function (r) { return r.status === 'confirmed'; }).length,
+      cancelled: real.filter(function (r) { return r.status === 'cancelled'; }).length,
+      sales: real.filter(function (r) { return r.status !== 'cancelled'; })
+        .reduce(function (a, r) { return a + Number(r.total || 0); }, 0),
+      test_count: rows.length - real.length
+    };
+  }
+
+  function loadPayload() {
+    var stores = [], agencies = [], i;
+    var counts = {};
+    var activeStores = 0;
+    for (i = 0; i < DB.stores.length; i++) {
+      var pub = storePublic(DB.stores[i]);
+      stores.push(pub);
+      if (pub.effective_status === 'active') activeStores++;
+      if (pub.agency_id) {
+        if (!counts[pub.agency_id]) counts[pub.agency_id] = [0, 0];
+        counts[pub.agency_id][0]++;
+        if (pub.effective_status === 'active') counts[pub.agency_id][1]++;
+      }
+    }
+    for (i = 0; i < DB.agencies.length; i++) {
+      var c = counts[DB.agencies[i].id] || [0, 0];
+      agencies.push(agencyPublic(DB.agencies[i], c[0], c[1]));
+    }
+    var agActive = agencies.filter(function (a) { return a.status === 'active'; }).length;
+    return {
+      ok: true, agencies: agencies, partners: agencies, stores: stores,
+      summary: {
+        agencies: agencies.length, agencies_active: agActive, agencies_paused: agencies.length - agActive,
+        stores: stores.length, stores_active: activeStores, stores_paused: stores.length - activeStores,
+        direct_stores: stores.filter(function (s) { return s.agency_id === null || s.agency_id === undefined; }).length
+      },
+      templates: DATA.templates, categories: DATA.categories
+    };
+  }
+
+  function settlementPayload() {
+    var groups = {}, i;
+    for (i = 0; i < DB.stores.length; i++) {
+      var s = DB.stores[i];
+      var key = s.agency_id ? s.agency_id : 0;
+      if (!groups[key]) groups[key] = { store_count: 0, sale_total: 0, domain_total: 0 };
+      groups[key].store_count++;
+      groups[key].sale_total += Number(s.sale_price || 0);
+      groups[key].domain_total += Number(s.domain_cost || 0);
+    }
+    var partners = [];
+    for (i = 0; i < DB.agencies.length; i++) {
+      var a = DB.agencies[i];
+      var g = groups[a.id] || { store_count: 0, sale_total: 0, domain_total: 0 };
+      partners.push({
+        agency_id: a.id, name: a.name, manager: a.manager || '', status: a.status, direct: false,
+        store_count: g.store_count, sale_total: g.sale_total, domain_total: g.domain_total,
+        net: g.sale_total - g.domain_total
+      });
+    }
+    if (groups[0]) {
+      var d = groups[0];
+      partners.push({
+        agency_id: null, name: '본사 직영', manager: '', status: 'active', direct: true,
+        store_count: d.store_count, sale_total: d.sale_total, domain_total: d.domain_total,
+        net: d.sale_total - d.domain_total
+      });
+    }
+    partners.sort(function (x, y) {
+      if (y.net !== x.net) return y.net - x.net;
+      if (y.store_count !== x.store_count) return y.store_count - x.store_count;
+      return x.name < y.name ? -1 : 1;
+    });
+    var near = [];
+    for (i = 0; i < DB.stores.length; i++) {
+      var st = DB.stores[i];
+      var days = daysLeft(st.expires_at);
+      if (days === null || days > 30) continue;
+      var ag = st.agency_id ? findAgency(st.agency_id) : null;
+      near.push({
+        id: st.id, name: st.name, agency_id: st.agency_id || null,
+        agency_name: ag ? ag.name : '본사 직영', expires_at: st.expires_at || '', days_left: days,
+        state: days < 0 ? 'expired' : 'near', sale_price: Number(st.sale_price || 0)
+      });
+    }
+    near.sort(function (x, y) { return x.days_left - y.days_left; });
+    var totals = {
+      partners: DB.agencies.length, stores: DB.stores.length,
+      store_count: partners.reduce(function (a, p) { return a + p.store_count; }, 0),
+      sale_total: partners.reduce(function (a, p) { return a + p.sale_total; }, 0),
+      domain_total: partners.reduce(function (a, p) { return a + p.domain_total; }, 0),
+      near_count: near.filter(function (n) { return n.state === 'near'; }).length,
+      expired_count: near.filter(function (n) { return n.state === 'expired'; }).length
+    };
+    totals.net = totals.sale_total - totals.domain_total;
+    return { ok: true, generated_on: todayIso(), partners: partners, near_expiry: near, totals: totals };
+  }
+
+  /* --------------------------------------------------------------- routing */
+  function ok(data, status) { return { status: status || 200, data: data || { ok: true } }; }
+  function fail(message, status, extra) {
+    var d = { ok: false, message: message };
+    if (extra) for (var k in extra) d[k] = extra[k];
+    return { status: status || 400, data: d };
+  }
+
+  function storeExtras(body, out) {
+    var self = out;
+    if ('logo_image' in body) {
+      var logo = str(body.logo_image);
+      if (logo && (logo.indexOf('data:image/') !== 0 || logo.length > 1500000)) return '로고 이미지는 이미지 파일만 올릴 수 있습니다.';
+      self.logo_image = logo;
+    }
+    if ('notice' in body) {
+      var nt = str(body.notice);
+      if (nt.length > 200) return '공지사항은 200자 이내로 입력해 주세요.';
+      self.notice = nt;
+    }
+    if ('closed_days' in body) {
+      var cd = str(body.closed_days);
+      if (cd.length > 60) return '휴무일은 60자 이내로 입력해 주세요.';
+      self.closed_days = cd;
+    }
+    var ints = [['delivery_fee', 0, 100000], ['free_delivery_min', 0, 1000000],
+                ['extra_unit_m', 50, 10000], ['extra_fee', 0, 100000]];
+    for (var i = 0; i < ints.length; i++) {
+      var k = ints[i][0];
+      if (k in body) {
+        var v = toInt(body[k]);
+        if (v === null || v < ints[i][1] || v > ints[i][2]) return '배달 설정 값을 확인해 주세요.';
+        self[k] = v;
+      }
+    }
+    var flt = [['base_radius_km', 0.1, 50], ['max_radius_km', 0.1, 100]];
+    for (var j = 0; j < flt.length; j++) {
+      var kk = flt[j][0];
+      if (kk in body) {
+        var f = parseFloat(str(body[kk]));
+        if (isNaN(f) || f < flt[j][1] || f > flt[j][2]) return '배달 반경 값을 확인해 주세요.';
+        self[kk] = Math.round(f * 100) / 100;
+      }
+    }
+    if ('reserve_slots' in body) {
+      var slots = parseSlots(body.reserve_slots);
+      if (!slots.length) return '예약 시간대를 확인해 주세요.';
+      self.reserve_slots = slots.join(',');
+    }
+    if ('callout_fee' in body) {
+      var cf = str(body.callout_fee);
+      if (cf.length > 120) return '출장 기본료 안내는 120자 이내로 입력해 주세요.';
+      self.callout_fee = cf;
+    }
+    if ('callout_area' in body) {
+      var ca = str(body.callout_area);
+      if (ca.length > 60) return '가능 지역은 60자 이내로 입력해 주세요.';
+      self.callout_area = ca;
+    }
+    return '';
+  }
+
+  function route(method, path, body) {
+    body = body || {};
+    var m;
+
+    if (path === 'api/load' && method === 'GET') return ok(loadPayload());
+    if (path === 'api/settlement' && method === 'GET') return ok(settlementPayload());
+    if (path === 'api/security' && method === 'GET') {
+      return ok({ ok: true, hq_pin_is_default: (DB.settings.hq_pin || '0000') === '0000', default_pin_length: 4 });
+    }
+    if (path === 'api/hq/login' && method === 'POST') {
+      if (str(body.pin) && str(body.pin) === (DB.settings.hq_pin || '0000')) return ok({ ok: true });
+      return { status: 200, data: { ok: false, wrong_pin: true, message: '본사 비밀번호가 맞지 않습니다.' } };
+    }
+    if (path === 'api/hq/pin' && method === 'POST') {
+      var np = str(body.new_pin);
+      if (!/^\d{4,6}$/.test(np)) return fail('새 본사 비밀번호는 4~6자리 숫자로 입력해 주세요.', 400);
+      if (str(body.current_pin) !== (DB.settings.hq_pin || '0000')) {
+        return { status: 200, data: { ok: false, wrong_pin: true, message: '현재 본사 비밀번호가 맞지 않습니다.' } };
+      }
+      DB.settings.hq_pin = np; saveDb();
+      return ok({ ok: true, hq_pin_is_default: np === '0000' });
+    }
+
+    /* ---- 파트너 ---- */
+    if ((m = /^api\/(?:agencies|partners)$/.exec(path)) && method === 'POST') {
+      var name = str(body.name);
+      if (!name) return fail('파트너 이름을 입력해 주세요.', 400);
+      if (name.length > 60) return fail('파트너 이름은 60자 이내로 입력해 주세요.', 400);
+      for (var ai = 0; ai < DB.agencies.length; ai++) {
+        if (DB.agencies[ai].name === name) return fail('같은 이름의 파트너가 이미 있습니다.', 409);
+      }
+      var decor = {};
+      var errA = storeAgencyDecor(body, decor);
+      if (errA) return fail(errA, 400);
+      var now = nowStr();
+      var ag = {
+        id: ++DB.seq.agency, name: name, region: str(body.region), manager: str(body.manager),
+        phone: str(body.phone), memo: str(body.memo),
+        cover_image: decor.cover_image || '', logo_image: decor.logo_image || '', theme: decor.theme || 'blue',
+        partner_pin: '1234', status: 'active', created_at: now, updated_at: now
+      };
+      DB.agencies.push(ag); saveDb();
+      var pub = agencyPublic(ag, 0, 0);
+      pub.page = { title: ag.name + ' | 파트너 영업 홈페이지', status: 'active', bytes: 18000, filename: ag.name + '-영업홈페이지.html' };
+      return ok({ ok: true, agency: pub, partner: pub, page: pub.page }, 201);
+    }
+    function storeAgencyDecor(b, out) {
+      if ('cover_image' in b || true) {
+        var cover = str(b.cover_image);
+        if (cover && (cover.indexOf('data:image/') !== 0 || cover.length > 3000000)) return '대표 사진은 이미지 파일만 올릴 수 있습니다.';
+        out.cover_image = cover;
+      }
+      var logo = str(b.logo_image);
+      if (logo && (logo.indexOf('data:image/') !== 0 || logo.length > 1500000)) return '로고 이미지는 이미지 파일만 올릴 수 있습니다.';
+      out.logo_image = logo;
+      var theme = str(b.theme) || 'blue';
+      var THEMES = ['blue', 'emerald', 'rose', 'amber', 'charcoal', 'lavender'];
+      if (THEMES.indexOf(theme) < 0) return '배경 테마를 확인해 주세요.';
+      out.theme = theme;
+      return '';
+    }
+
+    if ((m = /^api\/(?:agencies|partners)\/(\d+)$/.exec(path)) && method === 'PATCH') {
+      var target = findAgency(Number(m[1]));
+      if (!target) return fail('파트너를 찾을 수 없습니다.', 404);
+      var upd = {};
+      var textFields = ['name', 'region', 'manager', 'phone', 'memo'];
+      for (var tf = 0; tf < textFields.length; tf++) if (textFields[tf] in body) upd[textFields[tf]] = str(body[textFields[tf]]);
+      var dec = {};
+      var errD = storeAgencyDecor(body, dec);
+      if (errD) return fail(errD, 400);
+      if ('cover_image' in body) upd.cover_image = dec.cover_image;
+      if ('logo_image' in body) upd.logo_image = dec.logo_image;
+      if ('theme' in body) upd.theme = dec.theme;
+      if ('name' in upd) {
+        if (!upd.name) return fail('파트너 이름을 입력해 주세요.', 400);
+        if (upd.name.length > 60) return fail('파트너 이름은 60자 이내로 입력해 주세요.', 400);
+        for (var di = 0; di < DB.agencies.length; di++) {
+          if (DB.agencies[di].name === upd.name && DB.agencies[di].id !== target.id) {
+            return fail('같은 이름의 파트너가 이미 있습니다.', 409);
+          }
+        }
+      }
+      var statusChanged = false;
+      if ('status' in body) {
+        var stv = str(body.status).toLowerCase();
+        if (stv !== 'active' && stv !== 'paused') return fail('운영 상태는 active 또는 paused 여야 합니다.', 400);
+        if (stv !== target.status) statusChanged = true;
+        upd.status = stv;
+      }
+      if ('partner_pin' in body) {
+        var npin = str(body.partner_pin);
+        if (!/^\d{4,6}$/.test(npin)) return fail('파트너 비밀번호는 4~6자리 숫자로 입력해 주세요.', 400);
+        if (!body.reset_partner_pin && str(body.current_pin) !== (target.partner_pin || '1234')) {
+          return { status: 200, data: { ok: false, wrong_pin: true, message: '현재 파트너 비밀번호가 맞지 않습니다.' } };
+        }
+        upd.partner_pin = npin;
+      }
+      for (var uk in upd) if (Object.prototype.hasOwnProperty.call(upd, uk)) target[uk] = upd[uk];
+      target.updated_at = nowStr();
+      saveDb();
+      var total = 0, active = 0;
+      for (var si = 0; si < DB.stores.length; si++) {
+        if (DB.stores[si].agency_id !== target.id) continue;
+        total++;
+        if (target.status === 'active' && DB.stores[si].status !== 'paused') active++;
+      }
+      var payload = agencyPublic(target, total, active);
+      payload.stores_affected = statusChanged ? total : 0;
+      return ok({ ok: true, agency: payload, partner: payload });
+    }
+
+    if ((m = /^api\/(?:agencies|partners)\/(\d+)\/partner-login$/.exec(path)) && method === 'POST') {
+      var agp = findAgency(Number(m[1]));
+      if (!agp) return fail('파트너를 찾을 수 없습니다.', 404);
+      if (agp.status === 'paused') {
+        return fail('운영이 일시 중지된 파트너는 파트너 화면에 들어갈 수 없습니다.', 409, { paused: true });
+      }
+      if (!str(body.pin) || str(body.pin) !== (agp.partner_pin || '1234')) {
+        return { status: 200, data: { ok: false, wrong_pin: true, message: '파트너 비밀번호가 맞지 않습니다.' } };
+      }
+      return ok({ ok: true, agency_id: agp.id });
+    }
+
+    if ((m = /^api\/(?:agencies|partners)\/(\d+)\/preview$/.exec(path)) && method === 'GET') {
+      var agv = findAgency(Number(m[1]));
+      if (!agv) return fail('파트너를 찾을 수 없습니다.', 404);
+      var filename = agv.name + '-영업홈페이지.html';
+      if (agv.status === 'paused') {
+        return ok({ ok: true, html: pausedPage(agv.name, 'partner'), status: 'paused',
+                    title: agv.name + ' 운영 일시 중지', kind: 'partner', template: 'partner',
+                    paused_by: 'partner', filename: filename });
+      }
+      var htmlA = partnerPage(agv);
+      return ok({ ok: true, html: htmlA, status: 'active', title: agv.name + ' | 파트너 영업 홈페이지',
+                   kind: 'partner', template: 'partner', paused_by: '', filename: filename, theme: agv.theme || 'blue' });
+    }
+
+    /* ---- 가맹점 ---- */
+    if (path === 'api/stores' && method === 'POST') return createStore(body, 0);
+
+    if ((m = /^api\/stores\/(\d+)$/.exec(path))) {
+      var sid = Number(m[1]);
+      var store = findStore(sid);
+      if (!store) return fail('가맹점을 찾을 수 없습니다.', 404);
+      if (method === 'GET') return ok({ ok: true, store: storeDetail(store) });
+      if (method === 'PATCH') return updateStore(store, body);
+    }
+
+    if ((m = /^api\/stores\/(\d+)\/menu$/.exec(path)) && method === 'PATCH') {
+      var sm = findStore(Number(m[1]));
+      if (!sm) return fail('가맹점을 찾을 수 없습니다.', 404);
+      var agm = sm.agency_id ? findAgency(sm.agency_id) : null;
+      if (effective(sm, agm)[0] === 'paused') {
+        return fail('운영이 일시 중지된 가맹점은 메뉴를 수정할 수 없습니다.', 409, { paused: true });
+      }
+      if (!Array.isArray(body.menu) || !body.menu.length) return fail('메뉴를 최소 1개 이상 등록해 주세요.', 400);
+      var menuNew = normMenu(body.menu);
+      if (!menuNew.length) return fail('메뉴를 최소 1개 이상 등록해 주세요.', 400);
+      sm.menu = menuNew; sm.updated_at = nowStr(); saveDb();
+      return ok({ ok: true, store: storePublic(sm), menu: menuNew, page: pageBrief(sm) });
+    }
+
+    if ((m = /^api\/stores\/(\d+)\/menu\/bulk$/.exec(path)) && method === 'POST') {
+      var sb = findStore(Number(m[1]));
+      if (!sb) return fail('가맹점을 찾을 수 없습니다.', 404);
+      var agb = sb.agency_id ? findAgency(sb.agency_id) : null;
+      if (effective(sb, agb)[0] === 'paused') return fail('운영이 일시 중지된 가맹점은 메뉴를 수정할 수 없습니다.', 409, { paused: true });
+      var added = parseBulk(body.text !== undefined ? body.text : body.menu_text);
+      if (added === null) return fail('등록할 메뉴가 없습니다. 한 줄에 ‘메뉴명 가격’ 형식으로 적어 주세요. 예: 김치찌개 9000', 400);
+      if ((sb.menu || []).length + added.length > 40) {
+        return fail('메뉴는 최대 40개까지 등록할 수 있습니다. (현재 ' + (sb.menu || []).length + '개)', 400);
+      }
+      sb.menu = normMenu((sb.menu || []).concat(added));
+      sb.updated_at = nowStr(); saveDb();
+      return ok({ ok: true, store: storePublic(sb), menu: sb.menu, added: added.length, page: pageBrief(sb) });
+    }
+
+    if ((m = /^api\/stores\/(\d+)\/preview$/.exec(path)) && method === 'GET') {
+      var sp = findStore(Number(m[1]));
+      if (!sp) return fail('가맹점을 찾을 수 없습니다.', 404);
+      var agp2 = sp.agency_id ? findAgency(sp.agency_id) : null;
+      var effp = effective(sp, agp2);
+      var fn = sp.name + '.html';
+      if (effp[0] === 'paused') {
+        return ok({ ok: true, html: pausedPage(sp.name, effp[1]), status: 'paused',
+                    title: sp.name + ' 운영 일시 중지', template: sp.template, paused_by: effp[1],
+                    filename: fn, kind: 'store' });
+      }
+      return ok({ ok: true, html: storePage(sp), status: 'active', title: sp.name + ' | 가게 홈페이지',
+                   template: sp.template, paused_by: '', filename: fn, kind: 'store' });
+    }
+
+    if ((m = /^api\/stores\/(\d+)\/owner-login$/.exec(path)) && method === 'POST') {
+      var so = findStore(Number(m[1]));
+      if (!so) return fail('가맹점을 찾을 수 없습니다.', 404);
+      var ago = so.agency_id ? findAgency(so.agency_id) : null;
+      var effo = effective(so, ago);
+      if (effo[0] === 'paused') {
+        return fail('운영이 일시 중지된 가맹점은 점주 화면에 들어갈 수 없습니다.', 409, { paused: true, paused_by: effo[1] });
+      }
+      if (!str(body.pin) || str(body.pin) !== (so.owner_pin || '1234')) {
+        return { status: 200, data: { ok: false, wrong_pin: true, message: '점주 비밀번호가 맞지 않습니다.' } };
+      }
+      return ok({ ok: true, store: storeDetail(so) });
+    }
+
+    if ((m = /^api\/stores\/(\d+)\/orders$/.exec(path))) {
+      var sq = findStore(Number(m[1]));
+      if (!sq) return fail('가맹점을 찾을 수 없습니다.', 404);
+      if (method === 'GET') {
+        var agq = sq.agency_id ? findAgency(sq.agency_id) : null;
+        var effq = effective(sq, agq);
+        if (effq[0] === 'paused') {
+          return fail('운영이 일시 중지된 가맹점은 주문을 받을 수 없습니다.', 409, { paused: true, paused_by: effq[1] });
+        }
+        var list = DB.orders.filter(function (o) { return o.store_id === sq.id; })
+          .sort(function (a, b) { return b.id - a.id; }).slice(0, 60).map(orderPublic);
+        return ok({
+          ok: true, orders: list,
+          new_count: list.filter(function (o) { return o.status === 'new'; }).length,
+          confirmed_count: list.filter(function (o) { return o.status === 'confirmed'; }).length,
+          summary: todaySummary(sq.id)
+        });
+      }
+      if (method === 'POST') return createOrder(sq, body);
+    }
+
+    if ((m = /^api\/orders\/(\d+)$/.exec(path)) && method === 'PATCH') return updateOrder(Number(m[1]), body);
+
+    if ((m = /^api\/orders\/(\d+)\/status$/.exec(path)) && method === 'GET') {
+      var oo = null;
+      for (var oi = 0; oi < DB.orders.length; oi++) if (DB.orders[oi].id === Number(m[1])) oo = DB.orders[oi];
+      if (!oo) return fail('주문을 찾을 수 없습니다.', 404);
+      return ok({
+        ok: true, id: oo.id, order_no: oo.order_no, status: oo.status,
+        cancel_reason: oo.cancel_reason || '', order_type: oo.order_type,
+        updated_at: oo.cancelled_at || oo.completed_at || oo.confirmed_at || oo.created_at
+      });
+    }
+
+    return fail('시연판에서 지원하지 않는 요청입니다: ' + method + ' ' + path, 501);
+  }
+
+  function pageBrief(s) {
+    var pub = storePublic(s);
+    return { title: s.name + ' | 가게 홈페이지', status: pub.effective_status, template: s.template,
+             bytes: 24000, filename: s.name + '.html' };
+  }
+
+  function parseBulk(text) {
+    var lines = String(text || '').split(/[\r\n]+/), out = [];
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i].trim();
+      if (!line) continue;
+      var desc = '';
+      if (line.indexOf('|') >= 0) {
+        var parts = line.split('|');
+        line = parts[0].trim();
+        desc = parts.slice(1).join('|').trim().slice(0, 120);
+      }
+      var m = /^(.*?)[\s,]+([0-9][0-9,]*)\s*원?$/.exec(line);
+      var nm = m && m[1].trim() ? m[1].trim() : line.trim();
+      var price = m ? (toInt(m[2]) || 0) : 0;
+      if (!nm) continue;
+      if (nm.length > 40) return null;
+      if (price < 0 || price > 10000000) return null;
+      out.push({ id: 'm' + out.length, name: nm, desc: desc, price: price, image: '' });
+      if (out.length > 40) return null;
+    }
+    return out.length ? out : null;
+  }
+
+  function createStore(body, actorId) {
+    var name = str(body.name);
+    if (!name) return fail('가맹점 이름을 입력해 주세요.', 400);
+    if (name.length > 80) return fail('가맹점 이름은 80자 이내로 입력해 주세요.', 400);
+    var industry = str(body.industry);
+    var template = str(body.template);
+    if (!TPL[template]) {
+      if (industry) {
+        var matched = null;
+        var low = industry.toLowerCase();
+        for (var k in TPL) {
+          if (!Object.prototype.hasOwnProperty.call(TPL, k)) continue;
+          if (TPL[k].name.toLowerCase().indexOf(low) >= 0 || low.indexOf(TPL[k].name.toLowerCase()) >= 0) { matched = k; break; }
+        }
+        template = matched || (template === '' ? 'korean' : null);
+        if (!template) return fail('업종 템플릿을 확인해 주세요.', 400);
+      } else if (template === '') {
+        template = 'korean';
+      } else {
+        return fail('업종 템플릿을 확인해 주세요.', 400);
+      }
+    }
+    var status = str(body.status).toLowerCase() || 'active';
+    if (status !== 'active' && status !== 'paused') return fail('운영 상태는 active 또는 paused 여야 합니다.', 400);
+
+    var menu = (Array.isArray(body.menu) && body.menu.length) ? normMenu(body.menu) : normMenu((DATA.menus && DATA.menus[template]) || []);
+    var pin = str(body.owner_pin) || '1234';
+    if (!/^\d{4,6}$/.test(pin)) return fail('점주 비밀번호는 4~6자리 숫자로 입력해 주세요.', 400);
+    var purchased = str(body.purchased_at) || todayIso();
+    if (!validDate(purchased)) return fail('구매(개통)일은 YYYY-MM-DD 형식으로 입력해 주세요.', 400);
+    var expires = str(body.expires_at) || addYear(purchased);
+    if (!validDate(expires)) return fail('만료일은 YYYY-MM-DD 형식으로 입력해 주세요.', 400);
+
+    var agencyId = null;
+    var actor = body.actor_agency_id;
+    if (actor !== undefined && actor !== null && actor !== '') {
+      var agA = findAgency(Number(actor));
+      if (!agA) return fail('파트너 정보를 확인할 수 없습니다.', 403);
+      if (agA.status !== 'active') return fail('정지된 파트너는 가맹점을 생성할 수 없습니다.', 409);
+      agencyId = agA.id;
+    } else {
+      var raw = body.agency_id;
+      if (!(raw === undefined || raw === null || raw === '' || raw === 'direct' || Number(raw) === 0)) {
+        var agB = findAgency(Number(raw));
+        if (!agB) return fail('담당 파트너를 찾을 수 없습니다.', 400);
+        agencyId = agB.id;
+      }
+    }
+
+    var now = nowStr();
+    var rec = {
+      id: ++DB.seq.store, name: name, industry: industry, template: template, agency_id: agencyId,
+      status: status, phone: str(body.phone), region: str(body.region), address: str(body.address),
+      tagline: str(body.tagline), description: str(body.description), hours: str(body.hours),
+      price_note: str(body.price_note), menu: menu,
+      cover_image: str(body.cover_image).indexOf('data:image/') === 0 ? str(body.cover_image) : '',
+      logo_image: '', notice: '', closed_days: '',
+      delivery_fee: DEFAULT_DELIVERY.fee, free_delivery_min: DEFAULT_DELIVERY.free_min,
+      base_radius_km: DEFAULT_DELIVERY.base_km, extra_unit_m: DEFAULT_DELIVERY.extra_unit_m,
+      extra_fee: DEFAULT_DELIVERY.extra_fee, max_radius_km: DEFAULT_DELIVERY.max_km,
+      reserve_slots: DEFAULT_SLOTS, callout_fee: DEFAULT_CALLOUT, callout_area: '',
+      purchased_at: purchased, expires_at: expires, custom_domain: str(body.custom_domain),
+      sale_price: toInt(body.sale_price) || 0, domain_cost: toInt(body.domain_cost) || 0,
+      billing_memo: str(body.billing_memo), biz_owner: str(body.biz_owner), biz_number: str(body.biz_number),
+      owner_pin: pin, created_at: now, updated_at: now
+    };
+    var errS = storeExtras(body, rec);
+    if (errS) return fail(errS, 400);
+    if (Number(rec.max_radius_km) < Number(rec.base_radius_km)) {
+      return fail('최대 배달 거리는 기본 배달 반경보다 크거나 같아야 합니다.', 400);
+    }
+    DB.stores.push(rec); saveDb();
+    return ok({ ok: true, store: storePublic(rec), page: pageBrief(rec) }, 201);
+  }
+
+  function updateStore(s, body) {
+    var actor = body.actor_agency_id;
+    var upd = {};
+    if (actor !== undefined && actor !== null && actor !== '') {
+      var agA = findAgency(Number(actor));
+      if (!agA) return fail('파트너 정보를 확인할 수 없습니다.', 403);
+      if (agA.status !== 'active') return fail('정지된 파트너는 가맹점을 관리할 수 없습니다.', 409);
+      if (s.agency_id !== agA.id) return fail('본인 소속 가맹점만 수정할 수 있습니다.', 403);
+      if ('agency_id' in body) {
+        var rawA = body.agency_id;
+        var newIdA = (rawA === undefined || rawA === null || rawA === '' || rawA === 'direct' || Number(rawA) === 0) ? null : Number(rawA);
+        if (newIdA !== agA.id) return fail('파트너는 가맹점의 담당 파트너를 변경할 수 없습니다.', 403);
+      }
+    }
+    if ('name' in body) {
+      var nm = str(body.name);
+      if (!nm) return fail('가맹점 이름을 입력해 주세요.', 400);
+      if (nm.length > 80) return fail('가맹점 이름은 80자 이내로 입력해 주세요.', 400);
+      upd.name = nm;
+    }
+    var oldTemplate = s.template;
+    if ('template' in body) {
+      var tpl = str(body.template);
+      if (!TPL[tpl]) return fail('업종 템플릿을 확인해 주세요.', 400);
+      upd.template = tpl;
+    }
+    var texts = ['industry', 'phone', 'region', 'address', 'tagline', 'description', 'hours', 'price_note'];
+    for (var i = 0; i < texts.length; i++) if (texts[i] in body) upd[texts[i]] = str(body[texts[i]]);
+    if ('status' in body) {
+      var st = str(body.status).toLowerCase();
+      if (st !== 'active' && st !== 'paused') return fail('운영 상태는 active 또는 paused 여야 합니다.', 400);
+      upd.status = st;
+    }
+    if ('cover_image' in body) {
+      var cover = str(body.cover_image);
+      if (cover && (cover.indexOf('data:image/') !== 0 || cover.length > 3000000)) {
+        return fail('대표 사진은 이미지 파일만 올릴 수 있습니다.', 400);
+      }
+      upd.cover_image = cover;
+    }
+    if ('purchased_at' in body) {
+      var pv = str(body.purchased_at) || todayIso();
+      if (!validDate(pv)) return fail('구매(개통)일은 YYYY-MM-DD 형식으로 입력해 주세요.', 400);
+      upd.purchased_at = pv;
+    }
+    if ('expires_at' in body) {
+      var ev = str(body.expires_at);
+      if (ev === '') ev = addYear(upd.purchased_at || s.purchased_at || todayIso());
+      if (!validDate(ev)) return fail('만료일은 YYYY-MM-DD 형식으로 입력해 주세요.', 400);
+      upd.expires_at = ev;
+    }
+    var nums = ['sale_price', 'domain_cost'];
+    for (var n = 0; n < nums.length; n++) {
+      if (nums[n] in body) {
+        var v = str(body[nums[n]]) === '' ? 0 : toInt(body[nums[n]]);
+        if (v === null || v < 0 || v > 1000000000) return fail('금액을 0원 이상의 숫자로 입력해 주세요.', 400);
+        upd[nums[n]] = v;
+      }
+    }
+    var memoFields = [['billing_memo', 300], ['biz_owner', 40], ['biz_number', 30], ['custom_domain', 120]];
+    for (var mf = 0; mf < memoFields.length; mf++) {
+      var fk = memoFields[mf][0];
+      if (fk in body) {
+        var fv = str(body[fk]);
+        if (fv.length > memoFields[mf][1]) return fail('입력 길이를 확인해 주세요. (' + fk + ')', 400);
+        upd[fk] = fv;
+      }
+    }
+    if ('owner_pin' in body && str(body.owner_pin)) {
+      var pin = str(body.owner_pin);
+      if (!/^\d{4,6}$/.test(pin)) return fail('점주 비밀번호는 4~6자리 숫자로 입력해 주세요.', 400);
+      upd.owner_pin = pin;
+    }
+    if ('menu' in body) {
+      if (!Array.isArray(body.menu) || !body.menu.length) return fail('메뉴를 최소 1개 이상 등록해 주세요.', 400);
+      upd.menu = normMenu(body.menu);
+    }
+    var extrasOut = {};
+    var errE = storeExtras(body, extrasOut);
+    if (errE) return fail(errE, 400);
+    for (var ek in extrasOut) if (Object.prototype.hasOwnProperty.call(extrasOut, ek)) upd[ek] = extrasOut[ek];
+    var mergedBase = ('base_radius_km' in upd) ? upd.base_radius_km : s.base_radius_km;
+    var mergedMax = ('max_radius_km' in upd) ? upd.max_radius_km : s.max_radius_km;
+    if (Number(mergedMax) < Number(mergedBase)) {
+      return fail('최대 배달 거리는 기본 배달 반경보다 크거나 같아야 합니다.', 400);
+    }
+    if ('agency_id' in body && (actor === undefined || actor === null || actor === '')) {
+      var raw = body.agency_id;
+      if (raw === undefined || raw === null || raw === '' || raw === 'direct' || Number(raw) === 0) {
+        upd.agency_id = null;
+      } else {
+        var agC = findAgency(Number(raw));
+        if (!agC) return fail('담당 파트너를 찾을 수 없습니다.', 400);
+        upd.agency_id = agC.id;
+      }
+    }
+    if (upd.template && upd.template !== oldTemplate && !('menu' in upd)) {
+      var cur = JSON.stringify(s.menu || []);
+      var def = JSON.stringify(normMenu((DATA.menus && DATA.menus[oldTemplate]) || []));
+      if (cur === def) upd.menu = normMenu((DATA.menus && DATA.menus[upd.template]) || []);
+    }
+    var keys = Object.keys(upd);
+    if (!keys.length) return fail('변경할 내용이 없습니다.', 400);
+    for (var ki = 0; ki < keys.length; ki++) s[keys[ki]] = upd[keys[ki]];
+    s.updated_at = nowStr();
+    saveDb();
+    return ok({ ok: true, store: storePublic(s), page: pageBrief(s) });
+  }
+
+  function createOrder(s, body) {
+    var ag = s.agency_id ? findAgency(s.agency_id) : null;
+    var eff = effective(s, ag);
+    if (eff[0] === 'paused') return fail('운영이 일시 중지된 가맹점은 주문을 받을 수 없습니다.', 409, { paused: true, paused_by: eff[1] });
+    var tpl = TPL[s.template] || { biz_type: 'delivery' };
+    var biz = tpl.biz_type || 'delivery';
+    var menu = s.menu || [];
+    var merged = {}, key;
+    var rawItems = body.items;
+    if (rawItems && rawItems.length) {
+      if (!Array.isArray(rawItems)) return fail('주문 항목 형식이 올바르지 않습니다.', 400);
+      for (var i = 0; i < rawItems.length; i++) {
+        var it = rawItems[i] || {};
+        var idx = toInt(it.idx);
+        var qty = (it.qty === undefined || it.qty === null || it.qty === '') ? 1 : toInt(it.qty);
+        if (idx === null || idx < 0 || idx >= menu.length) return fail('메뉴를 찾을 수 없습니다. 새로고침 후 다시 시도해 주세요.', 400);
+        if (qty === null || qty < 1 || qty > 99) return fail('수량을 확인해 주세요.', 400);
+        merged[idx] = (merged[idx] || 0) + qty;
+      }
+    } else if (biz !== 'callout') {
+      return fail(biz === 'reserve' ? '예약할 시술·코스를 선택해 주세요.' : '주문할 메뉴를 선택해 주세요.', 400);
+    }
+    var items = [], subtotal = 0;
+    for (key in merged) {
+      if (!Object.prototype.hasOwnProperty.call(merged, key)) continue;
+      var m = menu[Number(key)];
+      items.push({ menu_id: m.id, name: m.name, price: m.price, qty: merged[key] });
+      subtotal += m.price * merged[key];
+    }
+    var name = str(body.customer_name).slice(0, 30);
+    var phone = str(body.customer_phone).slice(0, 30);
+    var address = str(body.address).slice(0, 120);
+    var isTest = !!body.is_test;
+    var fee = 0, dist = 0, rDate = '', rTime = '', photo = '', memo = '', mode = '', type = 'cash';
+
+    if (biz === 'delivery') {
+      type = str(body.order_type).toLowerCase() === 'card' ? 'card' : 'cash';
+      mode = str(body.delivery_mode).toLowerCase() === 'pickup' ? 'pickup' : 'delivery';
+      memo = str(body.memo).slice(0, 200);
+      if (mode === 'delivery') {
+        var distRaw = body.distance_km;
+        if (distRaw === undefined || distRaw === null || distRaw === '') dist = Number(s.base_radius_km || 0);
+        else {
+          dist = parseFloat(str(distRaw));
+          if (isNaN(dist)) return fail('배달 거리는 숫자(km)로 입력해 주세요.', 400);
+        }
+        if (dist < 0) return fail('배달 거리를 확인해 주세요.', 400);
+        var maxKm = Number(s.max_radius_km || 0);
+        if (dist > maxKm + 1e-9) return fail('최대 배달 거리 ' + maxKm + 'km를 넘어 주문할 수 없습니다.', 400);
+        dist = Math.round(dist * 100) / 100;
+        fee = calcDeliveryFee(subtotal, dist, s);
+      }
+    } else if (biz === 'reserve') {
+      type = 'reserve';
+      rDate = str(body.reserve_date);
+      rTime = str(body.reserve_time);
+      if (!name || !phone) return fail('성함과 연락처를 입력해 주세요.', 400);
+      if (!validDate(rDate)) return fail('예약 날짜를 선택해 주세요.', 400);
+      if (rDate < todayIso()) return fail('지난 날짜는 예약할 수 없습니다.', 400);
+      if (parseSlots(s.reserve_slots).indexOf(rTime) < 0) return fail('예약 가능한 시간대를 선택해 주세요.', 400);
+      memo = str(body.memo).slice(0, 200);
+    } else {
+      type = 'callout';
+      if (!name || !phone) return fail('성함과 연락처를 입력해 주세요.', 400);
+      memo = str(body.memo).slice(0, 200);
+      if (!memo) return fail('증상이나 요청사항을 입력해 주세요.', 400);
+      photo = str(body.photo).indexOf('data:image/') === 0 ? str(body.photo) : '';
+    }
+
+    var id = ++DB.seq.order;
+    var prefix = { delivery: '주문', reserve: '예약', callout: '요청' }[biz] || '주문';
+    var order = {
+      id: id, store_id: s.id, order_no: prefix + ' ' + ('00' + id).slice(-3),
+      customer_name: name, customer_phone: phone, address: address, delivery_mode: mode,
+      order_type: type, items: items, subtotal: subtotal, delivery_fee: fee, distance_km: dist,
+      reserve_date: rDate, reserve_time: rTime, photo: photo, total: subtotal + fee, memo: memo,
+      status: 'new', cancel_reason: '', is_test: isTest, created_at: nowStr(),
+      confirmed_at: '', completed_at: '', cancelled_at: ''
+    };
+    DB.orders.push(order);
+    saveDb();
+    return ok({ ok: true, order: orderPublic(order) }, 201);
+  }
+
+  function updateOrder(id, body) {
+    var status = str(body.status).toLowerCase();
+    if (['new', 'confirmed', 'completed', 'cancelled'].indexOf(status) < 0) {
+      return fail('주문 상태는 new, confirmed, completed, cancelled 중 하나여야 합니다.', 400);
+    }
+    var o = null;
+    for (var i = 0; i < DB.orders.length; i++) if (DB.orders[i].id === Number(id)) o = DB.orders[i];
+    if (!o) return fail('주문을 찾을 수 없습니다.', 404);
+    var now = nowStr();
+    var reason = str(body.cancel_reason).slice(0, 120);
+    if (status === 'confirmed') {
+      o.confirmed_at = now; o.completed_at = ''; o.cancelled_at = ''; reason = '';
+    } else if (status === 'completed') {
+      o.confirmed_at = o.confirmed_at || now; o.completed_at = now; o.cancelled_at = ''; reason = '';
+    } else if (status === 'cancelled') {
+      o.cancelled_at = now;
+      if (status !== o.status) o.completed_at = '';
+      if (!reason) reason = o.cancel_reason || '가게 사정으로 취소';
+    } else {
+      o.confirmed_at = ''; o.completed_at = ''; o.cancelled_at = ''; reason = '';
+    }
+    o.status = status;
+    o.cancel_reason = reason;
+    saveDb();
+    return ok({ ok: true, order: orderPublic(o), summary: todaySummary(o.store_id) });
+  }
+
+  /* ------------------------------------------------------- 손님용 가게 페이지 */
+  var P_ICON = {
+    phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.2-1.2a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.7 2Z"/></svg>',
+    clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></svg>'
+  };
+
+  var PAGE_CSS = [
+    ':root{--p:%%ACCENT%%;--bg:#fff;--sf:#f7f8fa;--ink:#15181d;--mu:#68707c;--ln:#e6e9ef;--so:#f1f4f9}',
+    '*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}',
+    'body{margin:0;background:var(--bg);color:var(--ink);font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:15px;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere}',
+    '.wrap{width:100%;max-width:720px;margin:0 auto;padding:0 16px}',
+    'a{color:inherit;text-decoration:none}button{font:inherit;color:inherit}',
+    '.head{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--ln)}',
+    '.head-in{display:flex;align-items:center;justify-content:space-between;gap:10px;height:54px}',
+    '.logo{display:flex;align-items:center;gap:9px;min-width:0}',
+    '.logo-b{width:34px;height:34px;border-radius:10px;flex:none;display:grid;place-items:center;font-weight:900;color:#fff;background:linear-gradient(140deg,var(--p),#111827);font-size:15px}',
+    '.logo-n{font-size:16px;font-weight:900;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:52vw;display:block}',
+    '.logo-s{font-size:11px;color:var(--mu);font-weight:700;display:block}',
+    '.hd-call{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 13px;border-radius:11px;background:var(--p);color:#fff;font-weight:800;font-size:13px;flex:none}',
+    '.hd-call svg{width:15px;height:15px}',
+    '.banner{height:126px;background:linear-gradient(135deg,var(--p) 0%,#111827 100%);position:relative;overflow:hidden}',
+    '.banner:after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 80% 10%,rgba(255,255,255,.28),transparent 55%)}',
+    '.banner img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}',
+    '.sh{padding:16px 0 2px}',
+    '.sh h1{margin:0;font-size:23px;font-weight:900;letter-spacing:-.03em;line-height:1.3}',
+    '.sh p.tag{margin:6px 0 0;font-size:14px;color:var(--mu);font-weight:600}',
+    '.meta{display:grid;gap:6px;margin-top:12px;font-size:13.5px;font-weight:600}',
+    '.meta div{display:flex;align-items:flex-start;gap:7px}',
+    '.meta svg{width:16px;height:16px;flex:none;margin-top:2px;color:var(--p)}',
+    '.notice{margin-top:12px;padding:10px 13px;border-radius:12px;background:var(--so);font-size:13px;line-height:1.55}',
+    '.notice b{color:var(--p);margin-right:5px;font-weight:900}',
+    '.sec{padding:22px 0 6px}',
+    '.sec-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:10px}',
+    '.sec-h h2{margin:0;font-size:19px;font-weight:900;letter-spacing:-.02em}',
+    '.sec-h span{font-size:12px;color:var(--mu);font-weight:700}',
+    '.m{display:flex;gap:10px;align-items:center;background:var(--sf);border:1px solid var(--ln);border-radius:14px;padding:11px;margin-bottom:8px}',
+    '.m-b{flex:1;min-width:0}',
+    '.m-n{font-size:15px;font-weight:800;display:block;line-height:1.35}',
+    '.m-d{margin:2px 0 0;font-size:12.5px;color:var(--mu);line-height:1.45}',
+    '.m-p{margin-top:6px;font-size:14.5px;font-weight:900;color:var(--p);display:block}',
+    '.m-act{flex:none;display:flex;align-items:center;gap:4px}',
+    '.m-add{height:40px;padding:0 14px;border-radius:11px;border:0;background:var(--p);color:#fff;font-weight:800;font-size:13px;cursor:pointer}',
+    '.q-btn{width:38px;height:38px;border-radius:10px;border:1.5px solid var(--ln);background:#fff;font-size:16px;font-weight:800;cursor:pointer;line-height:1}',
+    '.q-n{min-width:20px;text-align:center;font-weight:800}',
+    '.card{background:var(--sf);border:1px solid var(--ln);border-radius:16px;padding:14px;margin-top:6px}',
+    '.card h3{margin:0;font-size:16px;font-weight:800}',
+    '.card p.hint{margin:4px 0 0;font-size:12.5px;color:var(--mu)}',
+    '.cart-line{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;padding:5px 0;border-bottom:1px dashed var(--ln)}',
+    '.cart-line:last-of-type{border-bottom:0}',
+    '.tot{display:flex;justify-content:space-between;gap:10px;margin-top:8px;padding-top:10px;border-top:1.5px solid var(--ln);font-size:15px;font-weight:900}',
+    '.tot b{color:var(--p);font-size:17px}',
+    '.f{margin-top:12px}',
+    '.f label{display:block;font-size:12.5px;font-weight:700;color:var(--mu);margin-bottom:5px}',
+    '.f input,.f select,.f textarea{width:100%;min-height:46px;padding:10px 12px;border-radius:11px;border:1.5px solid var(--ln);background:#fff;font:inherit;font-size:15px;color:var(--ink);outline:none}',
+    '.f textarea{min-height:76px;resize:vertical}',
+    '.f input:focus,.f select:focus,.f textarea:focus{border-color:var(--p)}',
+    '.cta{width:100%;min-height:52px;margin-top:14px;border:0;border-radius:13px;background:var(--p);color:#fff;font-weight:900;font-size:15.5px;cursor:pointer}',
+    '.cta:disabled{opacity:.55}',
+    '.err{margin-top:10px;color:#c0392b;font-size:13px;font-weight:700}',
+    '.done{margin-top:12px;padding:12px 14px;border-radius:12px;background:#eaf7ee;color:#1b6b3a;font-size:13.5px;font-weight:700;line-height:1.6}',
+    '.foot{margin-top:22px;padding:18px 0 30px;border-top:1px solid var(--ln);font-size:11.5px;color:var(--mu);line-height:1.7}'
+  ].join('\n');
+
+  function storePage(s) {
+    var tpl = TPL[s.template] || DATA.templates[0] || { accent: '#2563eb', biz_type: 'delivery' };
+    var accent = tpl.accent || '#2563eb';
+    var biz = tpl.biz_type || 'delivery';
+    var menu = s.menu || [];
+    var word = biz === 'reserve' ? '시술·코스' : (biz === 'callout' ? '요청 품목' : '메뉴');
+    var slots = parseSlots(s.reserve_slots);
+    var html = [];
+    html.push('<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">');
+    html.push('<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">');
+    html.push('<title>' + esc(s.name) + '</title>');
+    html.push('<script src="./demo.js"><\/script>');
+    html.push('<style>' + PAGE_CSS.replace('%%ACCENT%%', accent) + '</style></head><body>');
+
+    html.push('<header class="head"><div class="wrap head-in">');
+    html.push('<div class="logo"><span class="logo-b">' + esc((s.name || '?').slice(0, 1)) + '</span>');
+    html.push('<span><span class="logo-n">' + esc(s.name) + '</span><span class="logo-s">' + esc(tpl.name || '') + '</span></span></div>');
+    if (s.phone) html.push('<a class="hd-call" href="tel:' + esc(s.phone.replace(/[^0-9+]/g, '')) + '">' + P_ICON.phone + '전화</a>');
+    html.push('</div></header>');
+
+    html.push('<div class="banner">' + (s.cover_image ? '<img src="' + esc(s.cover_image) + '" alt="">' : '') + '</div>');
+
+    html.push('<div class="wrap"><div class="sh"><h1>' + esc(s.name) + '</h1>');
+    if (s.tagline) html.push('<p class="tag">' + esc(s.tagline) + '</p>');
+    html.push('<div class="meta">');
+    if (s.phone) html.push('<div>' + P_ICON.phone + '<span>' + esc(s.phone) + '</span></div>');
+    if (s.address) html.push('<div>' + P_ICON.pin + '<span>' + esc(s.address) + '</span></div>');
+    if (s.hours) html.push('<div>' + P_ICON.clock + '<span>' + esc(s.hours) + (s.closed_days ? ' · 휴무 ' + esc(s.closed_days) : '') + '</span></div>');
+    html.push('</div>');
+    if (s.notice) html.push('<div class="notice"><b>공지</b>' + esc(s.notice) + '</div>');
+    html.push('</div>');
+
+    html.push('<section class="sec"><div class="sec-h"><h2>' + (biz === 'reserve' ? '시술·가격' : (biz === 'callout' ? '출장 품목' : '메뉴')) + '</h2><span>' + menu.length + '개</span></div>');
+    if (!menu.length) html.push('<p style="color:#68707c;font-size:13.5px">등록된 ' + word + '가 없습니다.</p>');
+    for (var i = 0; i < menu.length; i++) {
+      html.push('<div class="m"><div class="m-b"><span class="m-n">' + esc(menu[i].name) + '</span>');
+      if (menu[i].desc) html.push('<p class="m-d">' + esc(menu[i].desc) + '</p>');
+      html.push('<span class="m-p">' + (menu[i].price ? won(menu[i].price) : '상담 후 안내') + '</span></div>');
+      html.push('<div class="m-act" id="act-' + i + '"></div></div>');
+    }
+    html.push('</section>');
+
+    html.push('<section class="sec" id="order"><div class="sec-h"><h2>' + (biz === 'reserve' ? '예약하기' : (biz === 'callout' ? '출장 요청' : '주문하기')) + '</h2><span>현장 결제</span></div>');
+    html.push('<div class="card"><h3>' + (biz === 'reserve' ? '예약 정보를 확인해 주세요' : (biz === 'callout' ? '증상을 적어 주시면 바로 연락드립니다' : '주문 정보를 확인해 주세요')) + '</h3>');
+    html.push('<p class="hint">' + (biz === 'reserve' ? '예약 확정은 가게에서 연락드립니다.' : '결제는 매장에서 현장 결제로만 진행합니다.') + '</p>');
+    html.push('<div id="cartBox" style="margin-top:8px"></div>');
+    html.push('<div class="tot"><span>합계</span><b id="totalTxt">0원</b></div>');
+    html.push('<div id="feeNote" class="hint" style="margin-top:6px"></div>');
+    html.push('<div class="f"><label for="c-name">성함 <b style="color:#c0392b">*</b></label><input id="c-name" type="text" maxlength="30" placeholder="예: 홍길동"></div>');
+    html.push('<div class="f"><label for="c-phone">연락처 <b style="color:#c0392b">*</b></label><input id="c-phone" type="tel" inputmode="tel" maxlength="30" placeholder="예: 010-0000-0000"></div>');
+    if (biz === 'delivery') {
+      html.push('<div class="f"><label for="c-mode">받으실 방법</label><select id="c-mode"><option value="delivery">배달</option><option value="pickup">포장(픽업)</option></select></div>');
+      html.push('<div class="f" id="addrWrap"><label for="c-addr">배달 주소</label><input id="c-addr" type="text" maxlength="120" placeholder="예: 서울 강남구 청담동 00-0 3층"></div>');
+      html.push('<div class="f"><label for="c-pay">결제 방법 (현장)</label><select id="c-pay"><option value="cash">현장 현금</option><option value="card">현장 카드</option></select></div>');
+    } else if (biz === 'reserve') {
+      html.push('<div class="f"><label for="c-date">희망 날짜</label><input id="c-date" type="date" value="' + todayIso() + '"></div>');
+      html.push('<div class="f"><label for="c-time">희망 시간</label><select id="c-time">');
+      for (var si = 0; si < slots.length; si++) html.push('<option value="' + esc(slots[si]) + '">' + esc(slots[si]) + '</option>');
+      html.push('</select></div>');
+    } else {
+      html.push('<div class="f"><label for="c-addr">방문 주소</label><input id="c-addr" type="text" maxlength="120" placeholder="예: 성남시 분당구 00동 00-0"></div>');
+    }
+    html.push('<div class="f"><label for="c-memo">' + (biz === 'callout' ? '증상·요청사항 *' : '요청사항') + '</label><textarea id="c-memo" maxlength="200" placeholder="' + (biz === 'callout' ? '예: 싱크대 물이 안 내려가요. 3층입니다.' : '예: 덜 맵게 해주세요') + '"></textarea></div>');
+    html.push('<button class="cta" id="submitBtn">' + (biz === 'reserve' ? '예약 접수' : (biz === 'callout' ? '출장 요청 접수' : '주문 접수')) + '</button>');
+    html.push('<p class="err" id="err" hidden></p><div class="done" id="done" hidden></div>');
+    html.push('</div></section>');
+
+    html.push('<footer class="foot">' + esc(s.name) + (s.biz_owner ? ' · 대표 ' + esc(s.biz_owner) : '') + (s.biz_number ? ' · 사업자등록번호 ' + esc(s.biz_number) : '') + (s.address ? '<br>' + esc(s.address) : '') + (s.phone ? ' · ' + esc(s.phone) : '') + '<br>결제는 매장 현장 결제만 가능합니다. · 바로웹으로 만든 가게 홈페이지</footer>');
+    html.push('</div>');
+
+    var cfg = {
+      id: s.id, biz: biz, name: s.name, menu: menu,
+      fee: Number(s.delivery_fee || 0), freeMin: Number(s.free_delivery_min || 0),
+      baseKm: Number(s.base_radius_km || 0), maxKm: Number(s.max_radius_km || 0),
+      unitM: Number(s.extra_unit_m || 0), extraFee: Number(s.extra_fee || 0),
+      calloutFee: s.callout_fee || '', calloutArea: s.callout_area || ''
+    };
+    html.push('<script>' + pageScript(JSON.stringify(cfg)) + '<\/script>');
+    html.push('</body></html>');
+    return html.join('');
+  }
+
+  function pageScript(cfgJson) {
+    return [
+      '(function(){',
+      'var C=' + cfgJson + ';var qty={};var $=function(i){return document.getElementById(i)};',
+      'function won(n){return Number(n||0).toLocaleString("ko-KR")+"원"}',
+      'function feeFor(sub){var f=C.fee;if(C.freeMin>0&&sub>=C.freeMin)f=0;return f}',
+      'function render(){var i,box="",sub=0,cnt=0;',
+      ' for(i=0;i<C.menu.length;i++){var q=qty[i]||0;var a=$("act-"+i);if(!a)continue;',
+      '  if(q>0){a.innerHTML="<button type=\\"button\\" class=\\"q-btn\\" data-dec=\\""+i+"\\">−</button><span class=\\"q-n\\">"+q+"</span><button type=\\"button\\" class=\\"q-btn\\" data-inc=\\""+i+"\\">+</button>";}',
+      '  else{a.innerHTML="<button type=\\"button\\" class=\\"m-add\\" data-inc=\\""+i+"\\">담기</button>";}',
+      '  if(q>0){box+="<div class=\\"cart-line\\"><span>"+C.menu[i].name+" × "+q+"</span><b>"+won(C.menu[i].price*q)+"</b></div>";sub+=C.menu[i].price*q;cnt+=q;}}',
+      ' var fee=C.biz==="delivery"?feeFor(sub):0;',
+      ' $("cartBox").innerHTML=cnt?box:"<div class=\\"cart-line\\" style=\\"color:#68707c\\">"+(C.biz==="callout"?"요청 품목은 작업 전에 안내드립니다.":"아직 선택한 항목이 없습니다.")+"</div>";',
+      ' $("totalTxt").textContent=won(sub+fee);',
+      ' var note="";if(C.biz==="delivery"){note="기본 배달비 "+won(C.fee)+(C.freeMin?(" · "+won(C.freeMin)+" 이상 무료배달"):"")+(C.maxKm?(" · 최대 "+C.maxKm+"km"):"");}',
+      ' else if(C.biz==="callout"){note=(C.calloutFee||"")+(C.calloutArea?(" · 가능 지역 "+C.calloutArea):"");}',
+      ' else{note="예약 확정 시 가게에서 연락드립니다.";}',
+      ' $("feeNote").textContent=note;',
+      ' window.__sub=sub;window.__cnt=cnt;',
+      '}',
+      'document.addEventListener("click",function(e){var b=e.target.closest?e.target.closest("[data-inc],[data-dec]"):null;if(!b)return;',
+      ' var idx=parseInt(b.getAttribute("data-inc")||b.getAttribute("data-dec"),10);',
+      ' if(b.hasAttribute("data-inc")){qty[idx]=(qty[idx]||0)+1;}else{qty[idx]=(qty[idx]||0)-1;if(qty[idx]<=0)delete qty[idx];}',
+      ' render();});',
+      'render();',
+      'var modeEl=$("c-mode");if(modeEl){modeEl.addEventListener("change",function(){var w=$("addrWrap");if(w)w.style.display=modeEl.value==="pickup"?"none":"block";});}',
+      '$("submitBtn").addEventListener("click",function(){',
+      ' var btn=this,err=$("err"),done=$("done");err.hidden=true;',
+      ' var name=$("c-name").value.trim(),phone=$("c-phone").value.trim(),memo=$("c-memo").value.trim();',
+      ' var items=[];for(var k in qty){items.push({idx:parseInt(k,10),qty:qty[k]});}',
+      ' if(!name){err.textContent="성함을 입력해 주세요.";err.hidden=false;return;}',
+      ' if(!phone){err.textContent="연락처를 입력해 주세요.";err.hidden=false;return;}',
+      ' if(C.biz!=="callout"&&!items.length){err.textContent="항목을 선택해 주세요.";err.hidden=false;return;}',
+      ' if(C.biz==="callout"&&!memo){err.textContent="증상이나 요청사항을 입력해 주세요.";err.hidden=false;return;}',
+      ' var body={customer_name:name,customer_phone:phone,items:items,memo:memo};',
+      ' if(C.biz==="delivery"){body.delivery_mode=$("c-mode").value;body.order_type=$("c-pay").value;body.address=$("c-addr").value.trim();body.distance_km=C.baseKm;}',
+      ' if(C.biz==="reserve"){body.reserve_date=$("c-date").value;body.reserve_time=$("c-time").value;}',
+      ' if(C.biz==="callout"){var a=$("c-addr");if(a)body.address=a.value.trim();}',
+      ' btn.disabled=true;',
+      ' fetch("api/stores/"+C.id+"/orders",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(body)})',
+      ' .then(function(r){return r.json().catch(function(){return null}).then(function(d){if(!r.ok||!d||d.ok===false){throw new Error((d&&d.message)||"접수하지 못했습니다.");}return d;});})',
+      ' .then(function(d){done.hidden=false;done.innerHTML="<b>"+(d.order&&d.order.order_no?d.order.order_no:"접수")+"</b> 접수되었습니다. 가게에서 확인 후 연락드립니다.";',
+      '  qty={};render();$("c-memo").value="";})',
+      ' .catch(function(e){err.textContent=e.message||"접수하지 못했습니다.";err.hidden=false;})',
+      ' .then(function(){btn.disabled=false;});',
+      '});',
+      '})();'
+    ].join('\n');
+  }
+
+  function pausedPage(name, by) {
+    var who = by === 'partner' ? '담당 파트너' : '가게';
+    return '<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1.0">' +
+      '<title>' + esc(name) + ' 운영 일시 중지</title>' +
+      '<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0d0f13;color:#f2f4f8;' +
+      'font-family:Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;padding:24px;text-align:center}' +
+      '.box{max-width:360px}h1{font-size:20px;margin:0 0 10px}p{color:#9aa4b3;font-size:14px;line-height:1.7;margin:0}' +
+      '.b{display:inline-block;margin-top:16px;padding:8px 14px;border-radius:999px;background:#1f2530;font-size:12px;font-weight:800;color:#9aa4b3}</style></head>' +
+      '<body><div class="box"><h1>' + esc(name) + '</h1>' +
+      '<p>지금은 운영이 일시 중지되어 홈페이지와 주문을 받을 수 없습니다.<br>잠시 후 다시 이용해 주세요.</p>' +
+      '<div class="b">운영 일시 중지 · ' + who + ' 설정</div></div></body></html>';
+  }
+
+  function partnerPage(ag) {
+    var theme = ag.theme || 'blue';
+    var accent = { blue: '#2563eb', emerald: '#059669', rose: '#e11d48', amber: '#d97706', charcoal: '#334155', lavender: '#7c3aed' }[theme] || '#2563eb';
+    var total = 0;
+    for (var i = 0; i < DB.stores.length; i++) if (DB.stores[i].agency_id === ag.id) total++;
+    return '<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1.0">' +
+      '<title>' + esc(ag.name) + ' | 파트너 영업 홈페이지</title>' +
+      '<style>:root{--p:' + accent + '}body{margin:0;background:#0d0f13;color:#f2f4f8;' +
+      'font-family:Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;line-height:1.6}' +
+      '.w{max-width:640px;margin:0 auto;padding:0 18px}' +
+      '.hero{padding:56px 0 40px;background:linear-gradient(150deg,' + accent + ' 0%,#0d0f13 100%)}' +
+      '.k{display:inline-block;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.14);font-size:12px;font-weight:800}' +
+      'h1{font-size:28px;font-weight:900;margin:16px 0 8px;letter-spacing:-.03em}' +
+      'p.lead{margin:0;color:#cbd5e1;font-size:15px}' +
+      '.sec{padding:26px 0;border-top:1px solid #232a36}' +
+      'h2{font-size:17px;font-weight:900;margin:0 0 12px}' +
+      '.card{background:#171b22;border:1px solid #2a3140;border-radius:16px;padding:16px;margin-bottom:10px}' +
+      '.card b{display:block;font-size:15px;font-weight:800}' +
+      '.card span{color:#9aa4b3;font-size:13px}' +
+      '.cta{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 20px;border-radius:13px;' +
+      'background:' + accent + ';color:#fff;font-weight:900;text-decoration:none;margin-top:6px}' +
+      '.foot{padding:22px 0 40px;color:#707a89;font-size:12px}</style></head><body>' +
+      '<div class="hero"><div class="w"><span class="k">' + esc(ag.region || '지역 담당 파트너') + '</span>' +
+      '<h1>' + esc(ag.name) + '</h1>' +
+      '<p class="lead">동네 가게 홈페이지·주문 접수·예약을 한 번에. 담당 파트너가 직접 세팅해 드립니다.</p>' +
+      '<a class="cta" href="tel:' + esc((ag.phone || '').replace(/[^0-9+]/g, '')) + '">' + esc(ag.phone || '문의하기') + '</a></div></div>' +
+      '<div class="w"><section class="sec"><h2>이런 걸 해 드립니다</h2>' +
+      '<div class="card"><b>가게 홈페이지 30종 업종 템플릿</b><span>QR 한 장으로 손님이 바로 주문·예약</span></div>' +
+      '<div class="card"><b>실시간 주문 접수판</b><span>주문 알림·접수 확인·처리 완료까지 한 화면</span></div>' +
+      '<div class="card"><b>예약·출장 요청</b><span>미용·세차·수리 업종은 예약/출장 접수로 전환</span></div>' +
+      '</section>' +
+      '<section class="sec"><h2>담당 파트너</h2><div class="card"><b>' + esc(ag.manager || ag.name) + '</b>' +
+      '<span>' + esc(ag.region || '') + ' · 운영 중인 가게 ' + total + '곳</span></div>' +
+      (ag.memo ? '<p style="color:#9aa4b3;font-size:13px">' + esc(ag.memo) + '</p>' : '') +
+      '</section><div class="foot">바로웹 · 시연용 데모 페이지</div></div></body></html>';
+  }
+
+  /* --------------------------------------------------------- fetch 가로채기 */
+  var nativeFetch = window.fetch ? window.fetch.bind(window) : null;
+  window.fetch = function (input, init) {
+    var url = typeof input === 'string' ? input : ((input && input.url) || '');
+    var method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+    var m = /(?:^|\/)api\/(.*)$/.exec(url);
+    if (!m) {
+      if (nativeFetch) return nativeFetch(input, init);
+      return Promise.reject(new Error('network disabled'));
+    }
+    var path = 'api/' + m[1].replace(/[?#].*$/, '');
+    var body = null;
+    if (init && init.body) {
+      try { body = JSON.parse(init.body); } catch (e) { body = null; }
+    }
+    var out;
+    try {
+      out = route(method, path, body || {});
+    } catch (e) {
+      out = fail('시연판 처리 오류: ' + (e && e.message ? e.message : e), 500);
+      if (window.console) console.error('[baroweb-demo]', method, path, e);
+    }
+    var res = {
+      ok: out.status >= 200 && out.status < 300,
+      status: out.status,
+      url: url,
+      headers: { get: function () { return 'application/json'; } },
+      json: function () { return Promise.resolve(out.data); },
+      text: function () { return Promise.resolve(JSON.stringify(out.data)); },
+      clone: function () { return res; }
+    };
+    return Promise.resolve(res);
+  };
+
+  /* ----------------------------------------------------------- 외부 도우미 */
+  function baseDir() {
+    var p = location.pathname;
+    return p.slice(0, p.lastIndexOf('/') + 1);
+  }
+  window.BW_DEMO_URL = function (id) {
+    return location.origin + baseDir() + 'view.html?id=' + id;
+  };
+  window.BW_DEMO = {
+    storePageById: function (id) {
+      var s = findStore(id);
+      return s ? storePage(s) : null;
+    },
+    notFound: function () {
+      return '<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">' +
+        '<meta name="viewport" content="width=device-width, initial-scale=1.0"><title>가게를 찾을 수 없습니다</title>' +
+        '<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0d0f13;color:#f2f4f8;' +
+        'font-family:Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;padding:24px;text-align:center}' +
+        'p{color:#9aa4b3;font-size:14px;line-height:1.7}a{color:#60a5fa}</style></head>' +
+        '<body><div><h1 style="font-size:20px">가게 홈페이지를 찾을 수 없습니다</h1>' +
+        '<p>시연용 데모라 이 기기에는 해당 가게 정보가 없습니다.<br>바로웹 화면에서 가게를 다시 열어 주세요.</p>' +
+        '<p><a href="./index.html">바로웹 열기</a></p></div></body></html>';
+    },
+    reset: function () { DB = seed(); saveDb(); }
+  };
+})();
