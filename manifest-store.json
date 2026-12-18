@@ -1,4 +1,5 @@
 {
+  "id": "./?role=store",
   "name": "바로웹 가맹점",
   "short_name": "바로웹 가맹점",
   "start_url": "./?role=store",
