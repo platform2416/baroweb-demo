@@ -1363,6 +1363,9 @@
     return p.slice(0, p.lastIndexOf('/') + 1);
   }
   window.BW_DEMO_URL = function (id) {
+    if (location.protocol !== 'http:' && location.protocol !== 'https:') {
+      return '(파일로 열면 QR 주소가 만들어지지 않습니다)';
+    }
     return location.origin + baseDir() + 'view.html?id=' + id;
   };
   window.BW_DEMO = {
