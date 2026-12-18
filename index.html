@@ -175,6 +175,7 @@
   .acct-row b{font-size:20px;font-weight:800;letter-spacing:.02em;color:#fff;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
   .acct-warn{display:flex;gap:7px;align-items:flex-start;margin:12px 0 0;padding:10px 11px;border-radius:11px;background:var(--amber-soft);color:#fde68a;font-size:12.5px;font-weight:700;line-height:1.55}
   .acct-warn svg{width:16px;height:16px;flex:none;margin-top:2px;color:#fbbf24}
+  .acct-msg{margin-top:10px;padding:10px 12px;border-radius:11px;background:var(--bg2);border:1px solid var(--line);font-size:12.5px;line-height:1.6;color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
   .acct-foot .btn{flex:1 1 130px}
   .row-list{display:grid;gap:8px}
   .row{background:var(--card);border-radius:14px;overflow:hidden}
@@ -1897,9 +1898,9 @@
         var ok = false;
         try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
         document.body.removeChild(ta);
-        toast(ok ? '안내 문구를 복사했습니다.' : '복사하지 못했습니다. 아이디와 비밀번호를 직접 적어 주세요.');
+        toast(ok ? '안내 문구를 복사했습니다.' : '복사가 안 되면 위 안내 문구를 길게 눌러 직접 복사해 주세요.');
       } catch (e3) {
-        toast('복사하지 못했습니다. 아이디와 비밀번호를 직접 적어 주세요.');
+        toast('복사가 안 되면 위 안내 문구를 길게 눌러 직접 복사해 주세요.');
       }
     }
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -1925,6 +1926,7 @@
               '<div class="acct-row"><span>' + (isPartner ? '파트너 아이디' : '점주 아이디') + '</span><b id="acctLoginId">' + esc(opts.loginId) + '</b></div>' +
               '<div class="acct-row"><span>비밀번호</span><b id="acctPassword">' + esc(opts.password) + '</b></div>' +
             '</div>' +
+            '<div class="acct-msg" id="acctMsg" aria-label="안내 문구">' + esc(copyText) + '</div>' +
             '<p class="acct-warn">' + ICO.warn + '<span>이 비밀번호는 지금만 보입니다. 창을 닫으면 다시 확인할 수 없으니 안내 문구를 복사해 꼭 전달해 주세요.</span></p>' +
             '<p class="form-hint">아이디와 비밀번호를 받은 사람만 해당 화면에 들어갈 수 있습니다. 비밀번호는 각 화면의 “비밀번호 변경”에서 바꿀 수 있습니다.</p>' +
           '</div>' +
