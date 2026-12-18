@@ -1150,6 +1150,7 @@
     html.push('<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">');
     html.push('<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">');
     html.push('<title>' + esc(s.name) + '</title>');
+    html.push('<script src="./demo-data.js"><\/script>');
     html.push('<script src="./demo.js"><\/script>');
     html.push('<style>' + PAGE_CSS.replace('%%ACCENT%%', accent) + '</style></head><body>');
 
