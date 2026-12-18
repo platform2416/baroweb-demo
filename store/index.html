@@ -2,7 +2,7 @@
 <html lang="ko" data-wide data-theme="dark">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <script src="../demo-data.js"></script>
 <script src="../demo.js"></script>
@@ -23,22 +23,17 @@
     --red:#f87171; --red-soft:rgba(248,113,113,.14);
     --radius:16px;
   }
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
   [hidden]{display:none !important}
-  body{margin:0;background:var(--bg);color:var(--text);font-family:Pretendard,'Pretendard Variable',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:15px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere;padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+  html{overflow-x:hidden}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:Pretendard,'Pretendard Variable',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:15px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere;overflow-x:hidden;touch-action:pan-y;padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+  input,textarea,select,.acct-msg,.qr-url,.link-box,.readonly-box{-webkit-user-select:text;user-select:text}
   body.modal-open{overflow:hidden}
   button,select,input,textarea{font-family:inherit}
   svg{display:block}
   button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #93c5fd;outline-offset:2px}
   .wrap{width:100%;max-width:1080px;margin:0 auto;padding:0 14px}
   .top-in{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:14px;padding-bottom:2px}
-  .brand{display:flex;align-items:center;gap:11px;min-width:0}
-  .brand-mark{width:40px;height:40px;flex:none;border-radius:12px;background:var(--accent);color:#fff;display:grid;place-items:center}
-  .brand-mark svg{width:22px;height:22px}
-  .brand h1{margin:0;font-size:19px;font-weight:800;letter-spacing:-.02em;line-height:1.25}
-  .brand p{margin:1px 0 0;font-size:12.5px;color:var(--muted)}
-
-  .rolebar{background:var(--card);border-radius:var(--radius);padding:10px;margin-top:12px;display:grid;gap:8px}
   .seg{display:flex;width:100%;background:var(--fill);border-radius:12px;padding:3px;gap:3px}
   .seg button{flex:1;min-height:44px;padding:0 6px;border:0;border-radius:10px;background:transparent;color:var(--muted);font-size:13.5px;font-weight:800;cursor:pointer;white-space:nowrap;transition:transform .12s ease-out}
   .seg button:active{transform:scale(.98)}
@@ -75,17 +70,11 @@
   .btn.sm{min-height:44px;padding:0 11px;font-size:13px;border-radius:11px}
   .btn.sm svg{width:15px;height:15px}
 
-  /* top: small view switcher + dedicated app header per role */
-  .top-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding-top:12px;padding-bottom:2px;min-width:0;max-width:100%}
-  .viewbar{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;min-width:0;max-width:100%}
-  .viewbar-label{font-size:12px;color:var(--muted);font-weight:700;white-space:nowrap}
-  .viewbar .seg{width:auto;flex-wrap:wrap;max-width:100%;min-width:0}
-  .viewbar .seg button{flex:0 1 auto;min-height:44px;padding:0 14px;font-size:13px}
   .app-head{background:var(--card);border-radius:var(--radius);padding:14px;margin-top:12px;display:grid;gap:10px;min-width:0;max-width:100%}
   .app-head-top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
   .app-head-top h2{margin:0;font-size:17px;font-weight:800;letter-spacing:-.02em;line-height:1.35;min-width:0;overflow-wrap:anywhere}
   .app-head-actions{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
-  .app-head-actions .btn{flex:1 1 120px;min-width:0;padding:0 10px}
+  .app-head-actions .btn{flex:1 1 0;min-width:0;padding:0 8px;font-size:13px;gap:4px}
   .pick-block{display:grid;gap:5px;min-width:0;width:100%;max-width:100%}
   .pick-block>span:first-child{font-size:12px;color:var(--muted);font-weight:700}
   .pick-block .select-wrap{width:100%;min-width:0;max-width:100%}
@@ -117,13 +106,13 @@
   .pay-notice.compact b{display:inline;font-size:12.5px}
 
   /* 오늘 매출 요약 바 */
-  .sales-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;background:var(--card);border-radius:14px;padding:11px 13px;margin-bottom:8px;border:1px solid var(--line)}
-  .sales-bar .sb-item{font-size:12.5px;color:var(--muted);font-weight:700;white-space:nowrap}
-  .sales-bar .sb-item b{color:var(--text);font-size:13.5px;font-weight:800;margin-left:2px}
-  .sales-bar .sb-total{margin-left:auto;font-size:12.5px;color:var(--muted);font-weight:700;white-space:nowrap}
-  .sales-bar .sb-total b{color:#86efac;font-size:15px;font-weight:800;margin-left:4px}
-  .sales-bar.empty .sb-total b{color:var(--muted)}
-  .sales-bar .sb-note{flex:1 0 100%;font-size:11px;color:var(--faint);font-weight:700}
+  .sales-bar{display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:4px 8px;background:var(--card);border-radius:12px;padding:7px 11px;margin-bottom:8px;border:1px solid var(--line);min-width:0}
+  .sales-bar .sb-item{font-size:11.5px;color:var(--muted);font-weight:700;white-space:nowrap}
+  .sales-bar .sb-item b{color:var(--text);font-size:12.5px;font-weight:800;margin-left:2px}
+  .sales-bar .sb-total{margin-left:0;font-size:11.5px;color:var(--muted);font-weight:700;white-space:nowrap}
+  .sales-bar .sb-total b{color:#86efac;font-size:13.5px;font-weight:800;margin-left:2px}
+  .sales-bar.zero .sb-total b{color:var(--muted)}
+  .sales-bar .sb-note{display:none}
 
   /* 주문 카드 상태 태그 */
   .tag.done{background:var(--accent-soft);color:#bfdbfe}
@@ -158,16 +147,16 @@
   /* 확인 팝업 입력칸 */
   .confirm-input{margin-top:12px}
   .confirm-input label{display:block;font-size:12px;font-weight:800;color:var(--muted);margin-bottom:5px}
-  .confirm-input input{width:100%;min-height:44px;padding:9px 12px;border-radius:11px;border:1.5px solid transparent;background:var(--fill);color:var(--text);font-size:14.5px;outline:none}
+  .confirm-input input{width:100%;min-height:44px;padding:9px 12px;border-radius:11px;border:1.5px solid transparent;background:var(--fill);color:var(--text);font-size:16px;outline:none;-webkit-user-select:text;user-select:text}
   .confirm-input input:focus{border-color:#60a5fa;background:var(--fill2)}
 
   @media(max-width:420px){ .grid2{grid-template-columns:1fr} }
 
   /* HQ tabs + compact one-line list */
-  .hq-tabbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;min-width:0}
-  .hq-tabbar .hq-tabs{flex:1 1 220px;min-width:0;margin-top:0}
-  .hq-tabbar>.btn{flex:none}
-  .hq-tabs{margin-top:12px}
+  .hq-tabbar{display:grid;grid-template-columns:1fr;gap:8px;margin-top:12px;min-width:0}
+  .hq-tabbar .hq-tabs{min-width:0;margin-top:0}
+  .hq-tabbar-row{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+  .hq-tabbar-row .btn{flex:1 1 100px;min-width:0}
   /* 계정 발급 안내 모달 */
   .acct-name{margin:4px 0 0;font-size:15px;font-weight:800;letter-spacing:-.01em}
   .acct-box{display:grid;gap:8px;margin-top:10px;background:var(--fill);border-radius:14px;padding:12px 14px}
@@ -298,7 +287,7 @@
   .field{margin-top:12px}
   .field label,.field-label{display:block;font-size:12.5px;font-weight:800;color:var(--muted);margin-bottom:5px}
   .field em{font-style:normal;color:var(--amber)}
-  .field input,.field select,.field textarea{width:100%;min-height:44px;padding:10px 12px;border-radius:12px;border:1.5px solid transparent;background:var(--fill);color:var(--text);font-size:15px;outline:none}
+  .field input,.field select,.field textarea{width:100%;min-height:44px;padding:10px 12px;border-radius:12px;border:1.5px solid transparent;background:var(--fill);color:var(--text);font-size:16px;outline:none}
   .field textarea{min-height:76px;resize:vertical;line-height:1.55}
   .field input::placeholder,.field textarea::placeholder{color:var(--faint)}
   .field input:focus,.field select:focus,.field textarea:focus{border-color:#60a5fa;background:var(--fill2)}
@@ -399,8 +388,7 @@
   .pv-title b{font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
   .pv-tools{display:flex;align-items:center;gap:8px;width:100%;justify-content:space-between}
   .pv-stage{flex:1;min-height:0;display:flex;justify-content:center;padding:12px;background:#0a0c10}
-  .pv-frame{width:100%;height:100%;background:#fff;border-radius:14px;overflow:hidden;transition:max-width .18s ease-out;max-width:100%;min-width:0}
-  .pv-frame.phone{max-width:390px}
+  .pv-frame{width:100%;height:100%;background:#fff;border-radius:14px;overflow:hidden;max-width:390px;min-width:0;margin:0 auto}
   .pv-frame iframe{width:100%;height:100%;border:0;display:block;background:#fff}
 
   .toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translate(-50%,12px);width:max-content;max-width:90vw;padding:12px 16px;border-radius:14px;background:#e8edf5;color:#0d0f13;font-size:13.5px;font-weight:700;box-shadow:0 12px 32px rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity .18s ease-out,transform .18s ease-out;z-index:120;text-align:center}
@@ -408,13 +396,12 @@
 
   @media(min-width:640px){
     .overlay{align-items:center;padding:24px}
+    .hq-tabbar{grid-template-columns:1fr auto}
     .sheet{border-radius:20px}
     .sheet-foot{padding-bottom:16px}
     .pv-head{flex-wrap:nowrap;padding:10px 16px}
     .pv-tools{width:auto;margin-left:auto}
     .pv-title b{max-width:340px}
-    .rolebar{grid-template-columns:auto 1fr;align-items:center}
-    .rolebar .seg{min-width:320px}
     .theme-chips{grid-template-columns:repeat(6,minmax(0,1fr))}
   }
   @media(min-width:820px){
@@ -428,27 +415,47 @@
     .reg-sig-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
     .reg-sido-list,.reg-sig-grid{max-height:300px}
   }
+
+  /* ---- 5차 개편: 슬림 헤더 · 로그인 유지 · 눈 아이콘 · 파트너 배지 · 한 줄 꾸미기 · 설정 모달 ---- */
+  .pw-wrap{position:relative;display:flex;align-items:center}
+  .pw-wrap input{width:100%;padding-right:52px}
+  .eye-btn{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;border-radius:10px;background:transparent;color:var(--muted);display:grid;place-items:center;cursor:pointer}
+  .eye-btn svg{width:20px;height:20px}
+  .eye-btn.on{color:#93c5fd}
+  .half-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
+  @media(max-width:420px){ .half-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} }
+  .badge-partner{display:inline-flex;align-items:center;flex:none;max-width:48vw;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;line-height:1.5;background:rgba(16,185,129,.16);color:#6ee7b7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+  .badge-partner.direct{background:var(--accent-soft);color:#93c5fd}
+  .row-name-line{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}
+  .link-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+  .link-box{flex:1 1 150px;min-width:0;font-size:12px;color:var(--muted);background:var(--fill);border-radius:10px;padding:8px 10px;line-height:1.45;overflow-wrap:anywhere}
+  .link-row .btn{flex:none}
+  .decor-line{display:flex;align-items:center;gap:7px;min-width:0;flex-wrap:nowrap}
+  .decor-line .cover-thumb{width:58px;height:44px;flex:none}
+  .decor-line .file-btn{flex:none;padding:0 10px;font-size:12.5px;min-height:44px}
+  .decor-line .btn{flex:none;min-height:44px;padding:0 9px}
+  .decor-line .file-btn svg{width:15px;height:15px}
+  .theme-preview{border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#0b1220;margin-top:8px}
+  .theme-preview .tp-hero{padding:18px 14px;color:#fff;background-size:cover;background-position:center}
+  .theme-preview .tp-hero b{display:block;font-size:16px;font-weight:900;line-height:1.3}
+  .theme-preview .tp-hero span{display:block;margin-top:6px;font-size:12px;color:#cbd5e1;line-height:1.55}
+  .theme-preview iframe{display:block;width:100%;height:300px;border:0;background:#fff}
+  .settings-sec{border-top:1px solid var(--line);padding-top:12px;margin-top:14px}
+  .settings-sec:first-child{border-top:0;padding-top:0;margin-top:0}
+  .settings-sec h4{margin:0 0 8px;font-size:14.5px;font-weight:800;letter-spacing:-.01em}
+  .settings-sec .row-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .settings-sec .row-btns .btn{flex:1 1 120px}
+  .reg-details{border-radius:12px;background:var(--fill);padding:0 11px}
+  .reg-details summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;cursor:pointer;font-size:13.5px;font-weight:800;color:var(--text);list-style:none}
+  .reg-details summary::-webkit-details-marker{display:none}
+  .reg-details summary em{font-style:normal;font-size:12px;font-weight:700;color:#93c5fd}
+  .reg-details[open]{padding-bottom:10px}
+  .reg-details .split-hint{padding:0 2px}
+  .tag.dispatch{background:var(--amber-soft);color:#fcd34d}
+  .tag.assigned{background:var(--green-soft);color:#86efac}
 </style>
 </head>
 <body>
-<header class="wrap top-head">
-  <div class="brand">
-    <span class="brand-mark" id="brandMark"></span>
-    <div>
-      <h1>바로웹</h1>
-      <p>본사 · 파트너 · 가맹점 관리</p>
-    </div>
-  </div>
-  <div class="viewbar">
-    <span class="viewbar-label">화면 보기</span>
-    <div class="seg seg-sm" role="tablist" aria-label="화면 보기">
-      <button type="button" role="tab" id="roleHq" data-action="set-role" data-role="hq">본사</button>
-      <button type="button" role="tab" id="rolePartner" data-action="set-role" data-role="partner">파트너</button>
-      <button type="button" role="tab" id="roleStore" data-action="set-role" data-role="store">가맹점</button>
-    </div>
-  </div>
-</header>
-
 <main class="wrap" id="app">
   <section id="hqView">
     <div id="hqGate"></div>
@@ -458,7 +465,10 @@
         <button type="button" role="tab" id="hqTabStores" data-action="hq-tab" data-tab="stores">가맹점</button>
         <button type="button" role="tab" id="hqTabSettle" data-action="hq-tab" data-tab="settle">정산·만료</button>
       </div>
-      <button type="button" class="btn sm soft" data-action="open-pw-modal" data-kind="hq" id="hqPwBtn">비밀번호 변경</button>
+      <div class="hq-tabbar-row">
+        <button type="button" class="btn sm soft" data-action="open-pw-modal" data-kind="hq" id="hqPwBtn">비밀번호 변경</button>
+        <button type="button" class="btn sm soft" data-action="hq-logout" id="hqLogoutBtn">로그아웃</button>
+      </div>
     </div>
     <div id="hqPartnersPane" hidden>
       <div class="sec-head">
@@ -494,24 +504,19 @@
 
   <section id="partnerView" hidden>
     <div id="partnerGate"></div>
-    <div id="partnerMain">
+    <div id="partnerMain" hidden>
     <div class="app-head" id="partnerHead">
       <div class="app-head-top">
-        <h2 id="partnerTitle">파트너 관리</h2>
+        <h2 id="partnerTitle">내 홈페이지</h2>
         <span class="dot on" id="partnerStatus">운영 중</span>
       </div>
-      <div class="app-head-actions">
-        <button type="button" class="btn sm soft" data-action="preview-partner" id="partnerPreviewBtn">영업 홈페이지 보기</button>
-        <button type="button" class="btn sm soft" data-action="download-partner" id="partnerDownloadBtn">HTML 저장</button>
+      <div class="link-row">
+        <div class="link-box" id="partnerLink"></div>
+        <button type="button" class="btn sm soft" data-action="copy-partner-link" id="partnerCopyBtn">링크 복사</button>
+        <button type="button" class="btn sm soft" data-action="preview-partner" id="partnerPreviewBtn">내 홈페이지 보기</button>
         <button type="button" class="btn sm soft" data-action="open-pw-modal" data-kind="partner" id="partnerPwBtn">비밀번호 변경</button>
+        <button type="button" class="btn sm soft" data-action="partner-logout" id="partnerLogoutBtn">로그아웃</button>
       </div>
-      <label class="pick pick-block" id="partnerPicker">
-        <span>파트너 선택</span>
-        <span class="select-wrap">
-          <select id="agencySelect" aria-label="파트너 선택"></select>
-          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-        </span>
-      </label>
       <div id="partnerBanner"></div>
       <div class="partner-decor" id="partnerDecor"></div>
     </div>
@@ -527,55 +532,22 @@
   </section>
 
   <section id="storeView" hidden>
-    <div class="app-head" id="storeHead">
-      <div class="app-head-top">
-        <h2 id="storeTitle">가맹점 · 점주 관리</h2>
-        <span class="dot" id="storeStatusDot"></span>
-      </div>
-      <label class="pick pick-block" id="storePicker">
-        <span>가맹점 선택</span>
-        <span class="select-wrap">
-          <select id="storeSelect" aria-label="가맹점 선택"></select>
-          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-        </span>
-      </label>
-    </div>
     <div id="storeGate"></div>
     <div id="ownerView" hidden>
-      <div id="ownerAlert" class="ring-banner" role="alert" hidden></div>
-      <div class="owner-actions">
-        <button type="button" class="btn primary" data-action="test-order" id="testOrderBtn">+ 테스트 주문 넣어보기</button>
-        <button type="button" class="btn soft" data-action="preview-owner">손님 화면 보기</button>
-        <button type="button" class="btn soft" data-action="sound-toggle" id="soundBtn">소리 켜짐</button>
-        <button type="button" class="btn soft" data-action="open-pw-modal" data-kind="owner" id="ownerPwBtn">비밀번호 변경</button>
-      </div>
-      <div class="sec-head">
-        <div>
-          <h2 id="boardTitle">실시간 주문 접수판</h2>
-          <p class="sec-sub" id="orderSub"></p>
+      <div class="app-head" id="storeHead">
+        <div class="app-head-top">
+          <h2 id="storeTitle">가게</h2>
+          <span class="dot" id="storeStatusDot"></span>
+        </div>
+        <div class="app-head-actions">
+          <button type="button" class="btn sm soft" data-action="owner-qr" id="ownerQrBtn">QR 생성</button>
+          <button type="button" class="btn sm soft" data-action="owner-home" id="ownerHomeBtn">홈방문</button>
+          <button type="button" class="btn sm primary" data-action="owner-settings" id="ownerSettingsBtn">⚙️ 설정</button>
         </div>
       </div>
+      <div id="ownerAlert" class="ring-banner" role="alert" hidden></div>
       <div class="sales-bar" id="salesBar"></div>
       <div id="orderBoard" class="order-list"></div>
-      <div class="pay-notice compact" id="payNotice"></div>
-      <section class="panel" id="qrSection">
-        <div class="sec-head" style="margin-top:0">
-          <div>
-            <h2>매장 QR 코드</h2>
-            <p class="sec-sub">유리에 붙여 두면 손님이 스캔해 바로 주문 화면을 엽니다.</p>
-          </div>
-        </div>
-        <div class="qr-box">
-          <canvas id="qrCanvas" width="480" height="480" aria-label="매장 QR 코드"></canvas>
-          <div class="qr-side">
-            <span class="qr-label">손님 접속 주소</span>
-            <div class="qr-url" id="qrUrl"></div>
-            <div class="actions">
-              <button type="button" class="btn sm primary" data-action="qr-download">QR PNG 다운로드</button>
-            </div>
-          </div>
-        </div>
-      </section>
       <div class="sec-head">
         <div>
           <h2 id="menuAdminTitle">메뉴 관리</h2>
@@ -592,26 +564,6 @@
         <button type="button" class="btn soft" data-action="bulk-menu" id="bulkMenuBtn">여러 메뉴 등록</button>
       </section>
       <div id="menuList" class="menu-admin"></div>
-
-      <section class="panel" id="decorSection">
-        <div class="sec-head" style="margin-top:0">
-          <div>
-            <h2>가게 꾸미기</h2>
-            <p class="sec-sub">저장하면 손님 화면에 바로 반영됩니다.</p>
-          </div>
-        </div>
-        <div id="decorBody"></div>
-      </section>
-
-      <section class="panel" id="bizSettings">
-        <div class="sec-head" style="margin-top:0">
-          <div>
-            <h2 id="bizSetTitle">배달비·반경 설정</h2>
-            <p class="sec-sub" id="bizSetSub"></p>
-          </div>
-        </div>
-        <div id="bizSetBody"></div>
-      </section>
     </div>
   </section>
 </main>
@@ -647,7 +599,10 @@
     cash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6 10v4M18 10v4"/></svg>',
     photo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m4 18 5-5 4 4 2-2 5 4"/></svg>',
     key: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8 2 2-2 2 2 2-3 3-2-2-3 3"/></svg>',
-    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    eyeOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.2A9.9 9.9 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.1 4.1"/><path d="M6.7 6.8A17.6 17.6 0 0 0 2 12s3.5 7 10 7a9.8 9.8 0 0 0 4.3-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>',
+    copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+    settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>'
   };
 
   var state = {
@@ -664,6 +619,8 @@
     preview: null,
     pvSize: 'phone',
     busy: false,
+    partnerPreviewId: null,
+    settingsReady: false,
     owner: {
       authed: false,
       detail: null,
@@ -750,48 +707,64 @@
   function currentAgency(){ return state.agencyId ? findAgency(state.agencyId) : null; }
   function currentStore(){ return state.storeId ? findStore(state.storeId) : null; }
 
+  // 로그인 유지: 앱을 껐다 켜도 [로그아웃] 전까지 유지되도록 localStorage 에 저장한다.
   function saveSession(){
     try {
-      sessionStorage.setItem('op_role', state.role);
-      sessionStorage.setItem('op_hqtab', state.hqTab);
-      if (state.agencyId) sessionStorage.setItem('op_agency', String(state.agencyId));
-      else sessionStorage.removeItem('op_agency');
-      if (state.storeId) sessionStorage.setItem('op_store', String(state.storeId));
-      else sessionStorage.removeItem('op_store');
+      localStorage.setItem('op_role', state.role);
+      localStorage.setItem('op_hqtab', state.hqTab);
+      if (state.agencyId) localStorage.setItem('op_agency', String(state.agencyId));
+      else localStorage.removeItem('op_agency');
+      if (state.storeId) localStorage.setItem('op_store', String(state.storeId));
+      else localStorage.removeItem('op_store');
     } catch (e) {}
   }
   function ownerKey(id){ return 'op_owner_' + id; }
   function setOwnerAuthed(id, on){
+    state.owner.authed = !!on;
     try {
-      if (on) sessionStorage.setItem(ownerKey(id), '1');
-      else sessionStorage.removeItem(ownerKey(id));
+      if (on) localStorage.setItem(ownerKey(id), '1');
+      else localStorage.removeItem(ownerKey(id));
     } catch (e) {}
   }
   function isOwnerAuthed(id){
-    try { return sessionStorage.getItem(ownerKey(id)) === '1'; } catch (e) { return false; }
+    try { return localStorage.getItem(ownerKey(id)) === '1'; } catch (e) { return false; }
   }
 
-  // 본사·파트너 잠금 (한 번 들어가면 그 세션 동안 유지)
+  // 본사·파트너 잠금 — 로그아웃하기 전까지 유지 (자동 로그인)
   function setHqAuthed(on){
     state.hqAuthed = !!on;
     try {
-      if (on) sessionStorage.setItem('op_hq_auth', '1');
-      else sessionStorage.removeItem('op_hq_auth');
+      if (on) localStorage.setItem('op_hq_auth', '1');
+      else localStorage.removeItem('op_hq_auth');
     } catch (e) {}
   }
   function isHqAuthed(){
-    try { return sessionStorage.getItem('op_hq_auth') === '1'; } catch (e) { return false; }
+    try { return localStorage.getItem('op_hq_auth') === '1'; } catch (e) { return false; }
   }
   function partnerAuthKey(id){ return 'op_partner_auth_' + id; }
   function setPartnerAuthed(id, on){
     state.partnerAuthed[id] = !!on;
     try {
-      if (on) sessionStorage.setItem(partnerAuthKey(id), '1');
-      else sessionStorage.removeItem(partnerAuthKey(id));
+      if (on) localStorage.setItem(partnerAuthKey(id), '1');
+      else localStorage.removeItem(partnerAuthKey(id));
     } catch (e) {}
   }
   function isPartnerAuthed(id){
-    try { return sessionStorage.getItem(partnerAuthKey(id)) === '1'; } catch (e) { return false; }
+    try { return localStorage.getItem(partnerAuthKey(id)) === '1'; } catch (e) { return false; }
+  }
+
+  // 앱 밖(라이더 등)에서 열 주소 — 시연(정적)에서는 view.html 로 연결
+  function guestUrl(id){
+    if (window.BW_DEMO_URL) return window.BW_DEMO_URL(id);
+    return location.origin + '/s/' + id;
+  }
+  function partnerUrl(id){
+    if (window.BW_DEMO_PARTNER_URL) return window.BW_DEMO_PARTNER_URL(id);
+    return location.origin + '/p/' + id;
+  }
+  function pwWrap(id, control){
+    return '<div class="pw-wrap">' + control +
+      '<button type="button" class="eye-btn" data-action="toggle-pw" data-target="' + id + '" aria-label="비밀번호 보기" aria-pressed="false">' + ICO.eye + '</button></div>';
   }
 
   function applyData(data){
@@ -837,7 +810,6 @@
   // ------------------------------------------------------------------ render
   function render(){
     if (!state.data) return;
-    renderRolebar();
     var hq = $('hqView'), pv = $('partnerView'), sv = $('storeView');
     hq.hidden = state.role !== 'hq';
     pv.hidden = state.role !== 'partner';
@@ -873,46 +845,14 @@
 
   function hqGateHtml(){
     return '<div class="gate">' +
-      '<h2>본사 관리 잠금</h2>' +
-      '<p class="sec-sub">본사 비밀번호를 입력해 주세요.</p>' +
+      '<h2>본사 로그인</h2>' +
       '<div class="field"><label for="hqPin">본사 비밀번호</label>' +
-        '<input id="hqPin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="본사 비밀번호"></div>' +
+        pwWrap('hqPin', '<input id="hqPin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="본사 비밀번호">') + '</div>' +
       '<p class="form-err" id="hqGateErr" role="alert" hidden></p>' +
       '<div class="actions">' +
         '<button type="button" class="btn primary" data-action="hq-login">' + ICO.key + '본사 로그인</button>' +
       '</div>' +
-      '<p class="hint">파트너·가맹점 명단과 정산 정보는 본사 비밀번호를 아는 사람만 볼 수 있습니다. 비밀번호는 들어간 뒤 “비밀번호 변경”에서 바꿀 수 있습니다.</p>' +
     '</div>';
-  }
-
-  function renderRolebar(){
-    var ags = state.data.agencies || [];
-    var sel = $('agencySelect');
-    if (!ags.length) {
-      sel.innerHTML = '<option value="">파트너 없음</option>'; sel.disabled = true;
-    } else {
-      sel.disabled = false;
-      sel.innerHTML = ags.map(function(a){
-        return '<option value="' + a.id + '"' + (a.id === state.agencyId ? ' selected' : '') + '>' +
-          esc(a.name) + (a.status === 'paused' ? ' · 정지' : '') + '</option>';
-      }).join('');
-    }
-    var stores = state.data.stores || [];
-    var ssel = $('storeSelect');
-    if (!stores.length) {
-      ssel.innerHTML = '<option value="">가맹점 없음</option>'; ssel.disabled = true;
-    } else {
-      ssel.disabled = false;
-      ssel.innerHTML = stores.map(function(s){
-        return '<option value="' + s.id + '"' + (s.id === state.storeId ? ' selected' : '') + '>' +
-          esc(s.name) + (s.effective_status === 'paused' ? ' · 중지' : '') + '</option>';
-      }).join('');
-    }
-    var roles = { hq: $('roleHq'), partner: $('rolePartner'), store: $('roleStore') };
-    for (var k in roles) {
-      roles[k].classList.toggle('on', state.role === k);
-      roles[k].setAttribute('aria-selected', state.role === k ? 'true' : 'false');
-    }
   }
 
   function renderHqTabs(){
@@ -955,8 +895,13 @@
         '<div class="sub-info"><span class="sub-name">' + esc(s.name) + '</span>' +
           '<span class="sub-meta"><span class="dot ' + st.cls + '">' + st.txt + '</span> ' + esc(s.industry || s.template_name) +
             ' · 담당 ' + esc(s.agency_name) + ' · ' + esc(s.biz_label || '') + '</span></div>' +
-        '<button type="button" class="btn sm soft" data-action="preview-store" data-id="' + s.id + '">보기</button>' +
+        '<button type="button" class="btn sm soft" data-action="preview-store" data-id="' + s.id + '">홈페이지</button>' +
       '</div>' + xferHtml(s) + '</div>';
+  }
+
+  function linkCopyRowHtml(url, actionName, idAttr){
+    return '<div class="link-row"><div class="link-box">' + esc(url) + '</div>' +
+      '<button type="button" class="btn sm soft" data-action="' + actionName + '"' + idAttr + '>' + ICO.copy + '링크 복사</button></div>';
   }
 
   function partnerRowHtml(a){
@@ -975,20 +920,17 @@
             '<span class="sub">' + esc(a.region || '지역 미입력') + ' · 담당 ' + esc(a.manager || '-') + ' · 가맹점 ' + a.store_count + '곳</span></span>' +
         '</button>' +
         '<div class="row-btns">' +
-          '<button type="button" class="btn sm soft" data-action="preview-partner" data-id="' + a.id + '">보기</button>' +
-          '<button type="button" class="btn sm" data-action="row-toggle" data-key="' + key + '" aria-expanded="' + (exp ? 'true' : 'false') + '">관리</button>' +
+          '<button type="button" class="btn sm soft" data-action="preview-partner" data-id="' + a.id + '">홈페이지</button>' +
         '</div>' +
       '</div>' +
       (exp ? '<div class="row-panel">' +
           '<div class="meta-line">' + ICO.pin + '<span>' + esc(a.region || '지역 미입력') + ' · 담당 ' + esc(a.manager || '-') + (a.phone ? ' · ' + esc(a.phone) : '') + '</span></div>' +
           (a.memo ? '<div class="meta-line">' + ICO.agency + '<span>' + esc(a.memo) + '</span></div>' : '') +
-          '<div class="meta-line">' + ICO.store + '<span>소속 가맹점 ' + a.store_count + '곳 · 운영 ' + a.active_store_count + '곳 · 영업 홈페이지 ' + (a.sales_page_size > 0 ? '자동 생성됨' : '없음') + '</span></div>' +
+          '<div class="meta-line">' + ICO.store + '<span>소속 가맹점 ' + a.store_count + '곳 · 운영 ' + a.active_store_count + '곳 · 내 홈페이지 ' + (a.sales_page_size > 0 ? '자동 생성됨' : '없음') + '</span></div>' +
           '<div class="meta-line">' + ICO.key + '<span>파트너 아이디 · ' + esc(a.login_id || '-') + '</span></div>' +
-          '<div class="meta-line">' + ICO.store + '<span>이 파트너가 영업한 가맹점 ' + mine.length + '곳 — 이름 옆에서 바로 이관할 수 있습니다.</span></div>' +
+          linkCopyRowHtml(partnerUrl(a.id), 'copy-link', ' data-url="' + esc(partnerUrl(a.id)) + '"') +
           mineHtml +
           '<div class="actions">' +
-            '<button type="button" class="btn sm primary" data-action="preview-partner" data-id="' + a.id + '">' + ICO.eye + '영업 홈페이지 보기</button>' +
-            '<button type="button" class="btn sm soft" data-action="download-partner" data-id="' + a.id + '">' + ICO.download + 'HTML 저장</button>' +
             '<button type="button" class="btn sm soft" data-action="edit-agency" data-id="' + a.id + '">' + ICO.edit + '수정</button>' +
             '<button type="button" class="btn sm soft" data-action="reset-partner-pw" data-id="' + a.id + '">' + ICO.key + '비번 재발급</button>' +
             '<button type="button" class="btn sm ' + (on ? 'danger' : 'good') + '" data-action="toggle-agency" data-id="' + a.id + '">' + ICO.power + (on ? '운영 정지' : '운영 재개') + '</button>' +
@@ -1009,6 +951,11 @@
     list.innerHTML = ags.map(partnerRowHtml).join('');
   }
 
+  function partnerBadgeHtml(s){
+    if (s.agency_id === null || s.agency_id === undefined) return '<span class="badge-partner direct">본사 직영</span>';
+    return '<span class="badge-partner">' + esc(s.agency_name || '파트너') + '</span>';
+  }
+
   function storeRowHtml(s, opts){
     opts = opts || {};
     var on = s.effective_status === 'active';
@@ -1022,8 +969,7 @@
       note = '<p class="row-note">소속 파트너가 정지 상태라 홈페이지·주문·점주 화면이 모두 “운영 일시 중지”로 표시됩니다.</p>';
     }
     var actions = [];
-    actions.push('<button type="button" class="btn sm primary" data-action="preview-store" data-id="' + s.id + '">' + ICO.eye + '홈페이지 보기</button>');
-    actions.push('<button type="button" class="btn sm soft" data-action="download-store" data-id="' + s.id + '"' + dis + '>' + ICO.download + 'HTML 저장</button>');
+    actions.push('<button type="button" class="btn sm primary" data-action="preview-store" data-id="' + s.id + '">' + ICO.eye + '홈페이지</button>');
     actions.push('<button type="button" class="btn sm soft" data-action="edit-store" data-id="' + s.id + '"' + dis + '>' + ICO.edit + '수정</button>');
     if (!opts.agencyMode) {
       var sOn = s.status === 'active';
@@ -1033,21 +979,21 @@
     return '<article class="row" data-row="' + key + '">' +
       '<div class="row-top">' +
         '<button type="button" class="row-info" data-action="row-toggle" data-key="' + key + '" aria-expanded="' + (exp ? 'true' : 'false') + '">' +
-          '<span class="row-name">' + esc(s.name) + '</span>' +
+          '<span class="row-name-line"><span class="row-name">' + esc(s.name) + '</span>' + partnerBadgeHtml(s) + '</span>' +
           '<span class="row-line"><span class="dot ' + st.cls + '">' + st.txt + '</span>' + expiryBadge(s) +
             '<span class="sub">' + esc(s.industry || s.template_name) + ' · 담당 ' + esc(s.agency_name) + ' · 메뉴 ' + s.menu_count + '개</span></span>' +
         '</button>' +
         '<div class="row-btns">' +
-          '<button type="button" class="btn sm soft" data-action="preview-store" data-id="' + s.id + '">보기</button>' +
-          '<button type="button" class="btn sm" data-action="row-toggle" data-key="' + key + '" aria-expanded="' + (exp ? 'true' : 'false') + '">관리</button>' +
+          '<button type="button" class="btn sm soft" data-action="preview-store" data-id="' + s.id + '">홈페이지</button>' +
         '</div>' +
       '</div>' +
       (exp ? '<div class="row-panel">' +
           '<div class="meta-line">' + ICO.phone + '<span>' + esc(s.phone || '전화 미입력') + ' · ' + esc(s.region || '지역 미입력') + (s.address ? ' · ' + esc(s.address) : '') + '</span></div>' +
-          '<div class="meta-line">' + ICO.key + '<span>점주 아이디 · ' + esc(s.owner_id || '-') + '</span></div>' +
+          '<div class="meta-line">' + ICO.key + '<span>사장님 아이디 · ' + esc(s.owner_id || '-') + '</span></div>' +
           ((s.biz_owner || s.biz_number) ? '<div class="meta-line">' + ICO.store + '<span>' + (s.biz_owner ? '대표자 ' + esc(s.biz_owner) : '') + (s.biz_owner && s.biz_number ? ' · ' : '') + (s.biz_number ? '사업자등록번호 ' + esc(s.biz_number) : '') + '</span></div>' : '') +
           (s.tagline ? '<div class="meta-line">' + ICO.store + '<span>' + esc(s.tagline) + '</span></div>' : '') +
           '<div class="meta-line">' + ICO.qr + '<span>업종 템플릿 ' + esc(s.template_name) + ' (' + esc(s.category_name) + ') · 메뉴 ' + s.menu_count + '개 · 대표사진 ' + (s.has_cover ? '있음' : '없음') + '</span></div>' +
+          linkCopyRowHtml(guestUrl(s.id), 'copy-link', ' data-url="' + esc(guestUrl(s.id)) + '"') +
           '<div class="billing-box" id="billingBox-' + s.id + '">' +
             '<div class="billing-row"><span>구매(개통)일 <b>' + esc(s.purchased_at || '-') + '</b></span><span>만료일 <b>' + esc(s.expires_at || '-') + '</b> ' + expiryBadge(s) + '</span></div>' +
             '<div class="billing-row"><span>연결 주소(도메인)</span><b>' + esc(s.custom_domain || '미연결') + '</b></div>' +
@@ -1109,7 +1055,7 @@
       '</div>' +
       '<div class="settle-actions">' +
         '<button type="button" class="btn sm soft" data-action="extend-store-expiry" data-id="' + n.id + '">+ 1년 연장</button>' +
-        '<button type="button" class="btn sm soft" data-action="preview-store" data-id="' + n.id + '">보기</button>' +
+        '<button type="button" class="btn sm soft" data-action="preview-store" data-id="' + n.id + '">홈페이지</button>' +
       '</div>' +
     '</article>';
   }
@@ -1162,6 +1108,22 @@
     body.innerHTML = html;
   }
 
+  function updatePartnerThemeLabel(id){
+    var el = $('partnerThemeName');
+    if (el) el.textContent = '배경: ' + themeInfo(id).label;
+  }
+
+  function loadPartnerLivePreview(id){
+    var ifr = $('partnerLivePreview');
+    if (!ifr) return;
+    api('GET', 'api/agencies/' + id + '/preview').then(function(p){
+      var el = $('partnerLivePreview');
+      if (!el || state.role !== 'partner' || state.agencyId !== id) return;
+      el.srcdoc = p.html || '';
+      state.partnerPreviewId = id;
+    }).catch(function(){});
+  }
+
   function renderPartnerDecor(ag){
     var el = $('partnerDecor');
     if (!el) return;
@@ -1174,25 +1136,19 @@
     var cover = ag.cover_image || '', logo = ag.logo_image || '';
     var th = themeInfo(ag.theme || 'blue');
     el.innerHTML =
-      '<div class="decor-title">영업 홈페이지 꾸미기</div>' +
-      '<div class="cover-admin" id="pvCoverAdmin">' +
-        (cover ? '<div class="cover-thumb"><img src="' + esc(cover) + '" alt="영업 홈페이지 대표 사진"></div>' : '<div class="cover-thumb">사진 없음</div>') +
-        '<div class="actions"><input type="file" id="partnerCoverFile" accept="image/*" hidden>' +
-          '<label class="file-btn" for="partnerCoverFile">' + ICO.photo + ' 대표 사진</label>' +
-          (cover ? '<button type="button" class="btn sm danger" data-action="remove-partner-cover">사진 삭제</button>' : '') +
-        '</div>' +
-      '</div>' +
-      '<div class="cover-admin" id="pvLogoAdmin">' +
-        (logo ? '<div class="cover-thumb"><img src="' + esc(logo) + '" alt="파트너 로고"></div>' : '<div class="cover-thumb">로고 없음</div>') +
-        '<div class="actions"><input type="file" id="partnerLogoFile" accept="image/*" hidden>' +
-          '<label class="file-btn" for="partnerLogoFile">' + ICO.photo + ' 로고</label>' +
-          (logo ? '<button type="button" class="btn sm danger" data-action="remove-partner-logo">로고 삭제</button>' : '') +
-        '</div>' +
+      '<div class="decor-line">' +
+        (cover ? '<div class="cover-thumb" id="pvCoverThumb"><img src="' + esc(cover) + '" alt="대표 사진"></div>' : '<div class="cover-thumb" id="pvCoverThumb">사진</div>') +
+        '<input type="file" id="partnerCoverFile" accept="image/*" hidden>' +
+        '<label class="file-btn" for="partnerCoverFile">' + ICO.photo + '</label>' +
+        (cover ? '<button type="button" class="btn sm danger" data-action="remove-partner-cover" aria-label="대표 사진 삭제">×</button>' : '') +
+        (logo ? '<div class="cover-thumb" id="pvLogoThumb"><img src="' + esc(logo) + '" alt="파트너 로고"></div>' : '<div class="cover-thumb" id="pvLogoThumb">로고</div>') +
+        '<input type="file" id="partnerLogoFile" accept="image/*" hidden>' +
+        '<label class="file-btn" for="partnerLogoFile">' + ICO.photo + '</label>' +
+        (logo ? '<button type="button" class="btn sm danger" data-action="remove-partner-logo" aria-label="로고 삭제">×</button>' : '') +
       '</div>' +
       '<div class="theme-row"><span class="theme-now" id="partnerThemeName">배경: ' + esc(th.label) + '</span>' +
-        '<button type="button" class="btn sm soft" data-action="cycle-partner-theme" id="partnerThemeCycle">↻ 배경 바꾸기(새로고침)</button></div>' +
-      '<div class="theme-chips" id="partnerThemeChips">' + themeChipsHtml(th.id, 'pick-partner-theme') + '</div>' +
-      '<p class="form-hint">직접 올린 대표 사진이 있으면 사진이 먼저 보이고, 사진이 없으면 선택한 배경 테마가 적용됩니다. 누르면 바로 저장·반영됩니다.</p>';
+        '<button type="button" class="btn sm soft" data-action="cycle-partner-theme" id="partnerThemeCycle">↻ 배경 새로고침</button></div>' +
+      '<div class="theme-preview"><iframe id="partnerLivePreview" title="내 홈페이지 미리보기"></iframe></div>';
     var cf = $('partnerCoverFile');
     if (cf) cf.addEventListener('change', function(e){
       var f = e.target.files && e.target.files[0];
@@ -1203,21 +1159,20 @@
       var f = e.target.files && e.target.files[0];
       if (f) handleAgencyLogoFile(f, 'partner');
     });
+    loadPartnerLivePreview(ag.id);
   }
 
   function partnerGateHtml(){
     return '<div class="gate">' +
       '<h2>파트너 로그인</h2>' +
-      '<p class="sec-sub">발급받은 파트너 아이디와 비밀번호를 입력해 주세요.</p>' +
       '<div class="field"><label for="partnerId">파트너 아이디</label>' +
-        '<input id="partnerId" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="12" placeholder="예: pt1234" value="' + esc(draftGet(DRAFT_PARTNER_KEY)) + '"></div>' +
+        '<input id="partnerId" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="20" placeholder="아이디" value="' + esc(draftGet(DRAFT_PARTNER_KEY)) + '"></div>' +
       '<div class="field"><label for="partnerPin">비밀번호</label>' +
-        '<input id="partnerPin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="비밀번호"></div>' +
+        pwWrap('partnerPin', '<input id="partnerPin" type="password" autocomplete="off" maxlength="20" placeholder="비밀번호">') + '</div>' +
       '<p class="form-err" id="partnerGateErr" role="alert" hidden></p>' +
       '<div class="actions">' +
-        '<button type="button" class="btn primary" data-action="partner-login">' + ICO.key + '파트너 로그인</button>' +
+        '<button type="button" class="btn primary" data-action="partner-login">' + ICO.key + '로그인</button>' +
       '</div>' +
-      '<p class="hint">내 가맹점 목록·영업 홈페이지는 파트너 아이디와 비밀번호를 아는 사람만 볼 수 있습니다. 비밀번호는 들어간 뒤 “비밀번호 변경”에서 바꿀 수 있습니다.</p>' +
     '</div>';
   }
 
@@ -1225,44 +1180,32 @@
     var ag = currentAgency();
     var gateEl = $('partnerGate');
     var mainEl = $('partnerMain');
-    if (!ag) {
-      if (gateEl) gateEl.innerHTML = '';
-      if (mainEl) mainEl.hidden = false;
-      var title0 = $('partnerTitle'), status0 = $('partnerStatus');
-      title0.textContent = '파트너 관리';
-      status0.className = 'dot off'; status0.textContent = '파트너 없음';
-      $('partnerBanner').innerHTML = '';
-      renderPartnerDecor(null);
-      $('partnerPreviewBtn').disabled = true; $('partnerDownloadBtn').disabled = true;
-      $('partnerCreateBtn').disabled = true;
-      $('myStoreSub').textContent = '파트너가 선택되지 않았습니다';
-      $('myStoreList').innerHTML = emptyHtml('선택할 파트너가 없습니다.', '본사 관리 화면에서 파트너를 먼저 생성해 주세요.');
+    var authed = !!(ag && isPartnerAuthed(ag.id));
+    if (!authed){
+      if (mainEl) mainEl.hidden = true;
+      state.partnerPreviewId = null;
+      if (gateEl && !$('partnerId')) gateEl.innerHTML = partnerGateHtml();
       return;
     }
-    var needGate = ag.status === 'active' && !isPartnerAuthed(ag.id);
-    if (gateEl) {
-      if (!needGate) gateEl.innerHTML = '';
-      else if (!$('partnerId')) gateEl.innerHTML = partnerGateHtml();
-    }
-    if (mainEl) mainEl.hidden = needGate;
-    if (needGate) return;
+    if (gateEl) gateEl.innerHTML = '';
+    if (mainEl) mainEl.hidden = false;
     var title = $('partnerTitle'), statusEl = $('partnerStatus'), banner = $('partnerBanner');
     var btn = $('partnerCreateBtn'), list = $('myStoreList');
-    var pvBtn = $('partnerPreviewBtn'), dlBtn = $('partnerDownloadBtn');
-    title.textContent = ag.name + ' · 파트너 관리';
+    var pvBtn = $('partnerPreviewBtn');
+    title.textContent = ag.name;
     var locked = ag.status !== 'active';
     statusEl.className = 'dot ' + (locked ? 'off' : 'on');
     statusEl.textContent = locked ? '운영 정지' : '운영 중';
+    $('partnerLink').textContent = partnerUrl(ag.id);
     pvBtn.setAttribute('data-id', ag.id);
-    dlBtn.setAttribute('data-id', ag.id);
-    pvBtn.disabled = false; dlBtn.disabled = false;
+    pvBtn.disabled = false;
     banner.innerHTML = locked
       ? '<div class="banner warn">' + ICO.warn +
-        '<div>파트너 운영이 일시 중지되었습니다. 소속 가맹점 홈페이지·주문·점주 화면도 모두 “운영 일시 중지”로 바뀝니다. 가맹점 생성은 본사에서 운영을 재개한 뒤 가능합니다.</div></div>'
+        '<div>파트너 운영이 일시 중지되었습니다. 소속 가맹점 홈페이지·주문·점주 화면도 모두 “운영 일시 중지”로 바뀝니다.</div></div>'
       : '';
     renderPartnerDecor(ag);
     var mine = state.data.stores.filter(function(s){ return s.agency_id === ag.id; });
-    $('myStoreSub').textContent = mine.length + '곳 · ' + ag.name + '가 영업한 가맹점' + (locked ? ' · 파트너 정지로 관리 잠김' : '');
+    $('myStoreSub').textContent = mine.length + '곳';
     btn.disabled = locked;
     btn.title = locked ? '정지된 파트너는 가맹점을 생성할 수 없습니다' : '';
     if (!mine.length) {
@@ -1276,17 +1219,15 @@
   // ------------------------------------------------------------------ owner view
   function gateHtml(){
     return '<div class="gate">' +
-      '<h2>점주 로그인</h2>' +
-      '<p class="sec-sub">발급받은 점주 아이디와 비밀번호를 입력해 주세요.</p>' +
-      '<div class="field"><label for="ownerId">점주 아이디</label>' +
-        '<input id="ownerId" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="12" placeholder="예: st1234" value="' + esc(draftGet(DRAFT_OWNER_KEY)) + '"></div>' +
+      '<h2>사장님 로그인</h2>' +
+      '<div class="field"><label for="ownerId">사장님 아이디</label>' +
+        '<input id="ownerId" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="20" placeholder="아이디" value="' + esc(draftGet(DRAFT_OWNER_KEY)) + '"></div>' +
       '<div class="field"><label for="ownerPin">비밀번호</label>' +
-        '<input id="ownerPin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="비밀번호"></div>' +
+        pwWrap('ownerPin', '<input id="ownerPin" type="password" autocomplete="off" maxlength="20" placeholder="비밀번호">') + '</div>' +
       '<p class="form-err" id="gateErr" role="alert" hidden></p>' +
       '<div class="actions">' +
         '<button type="button" class="btn primary" data-action="owner-login">' + ICO.key + '로그인</button>' +
       '</div>' +
-      '<p class="hint">가맹점을 만들 때 본사·파트너가 발급한 점주 아이디와 비밀번호를 입력하세요. 비밀번호는 로그인 뒤 “비밀번호 변경”에서 바꿀 수 있습니다.</p>' +
     '</div>';
   }
 
@@ -1313,31 +1254,25 @@
   function renderStoreView(){
     var s = currentStore();
     var gate = $('storeGate'), ov = $('ownerView');
-    var titleEl = $('storeTitle'), stEl = $('storeStatusDot');
     if (!s) {
       stopPolling(); stopRing();
-      if (titleEl) titleEl.textContent = '가맹점 · 점주 관리';
-      if (stEl) { stEl.className = 'dot off'; stEl.textContent = '없음'; }
       gate.hidden = false; ov.hidden = true;
       gate.innerHTML = emptyHtml('가맹점이 없습니다.', '본사 관리 화면에서 가맹점을 먼저 만들어 주세요.');
       return;
     }
-    var st = statusInfo(s);
-    if (titleEl) titleEl.textContent = s.name + ' · 점주 관리';
-    if (stEl) { stEl.className = 'dot ' + st.cls; stEl.textContent = st.txt; }
     if (s.effective_status !== 'active') {
       stopPolling(); stopRing();
-      state.owner.authed = false;
       gate.hidden = false; ov.hidden = true;
       gate.innerHTML = pausedCardHtml(s);
       return;
     }
-    if (!state.owner.authed) {
+    if (!isOwnerAuthed(s.id)) {
       stopPolling(); stopRing();
       ov.hidden = true; gate.hidden = false;
       if (!$('ownerId')) gate.innerHTML = gateHtml();
       return;
     }
+    state.owner.authed = true;
     gate.hidden = true; gate.innerHTML = '';
     ov.hidden = false;
     renderOwner(s);
@@ -1352,46 +1287,104 @@
     }).catch(function(){});
   }
 
-  function renderOwner(s){
-    var d = state.owner.detail && state.owner.detail.id === s.id ? state.owner.detail : null;
-    if (!d) loadOwnerDetail(s.id);
-    $('soundBtn').textContent = state.owner.sound ? '소리 켜짐' : '소리 꺼짐';
-
-    var biz = (d && d.biz_type) || bizOf(s);
-    var word = bizWord(biz);
-    $('boardTitle').textContent = biz === 'reserve' ? '실시간 예약 접수판' : (biz === 'callout' ? '실시간 출장 요청 접수판' : '실시간 주문 접수판');
-    $('menuAdminTitle').textContent = word + ' 관리';
-    $('bulkTitle').textContent = '여러 ' + word + ' 한 번에 넣기';
-    $('bulkMenuBtn').textContent = '여러 ' + word + ' 등록';
-    $('addMenuBtn').textContent = '+ ' + (biz === 'delivery' ? '메뉴' : (biz === 'reserve' ? '시술' : '품목')) + ' 추가';
-    $('testOrderBtn').textContent = biz === 'reserve' ? '+ 테스트 예약 넣어보기' : (biz === 'callout' ? '+ 테스트 출장 요청 넣어보기' : '+ 테스트 주문 넣어보기');
-    var pn = $('payNotice');
-    pn.className = 'pay-notice compact';
-    if (biz === 'reserve') {
-      pn.innerHTML = '<div class="ico">' + ICO.cash + '</div><p><b>현장 결제만 가능</b> · 방문 시 <strong>현장 현금</strong> 또는 <strong>현장 카드</strong>로 결제합니다.</p>';
-    } else if (biz === 'callout') {
-      pn.innerHTML = '<div class="ico">' + ICO.cash + '</div><p><b>출장 견적 후 현장 결제</b> · 작업 전에 비용을 안내드리고, <strong>현장 현금</strong> 또는 <strong>현장 카드</strong>로 결제합니다.</p>';
-    } else {
-      pn.innerHTML = '<div class="ico">' + ICO.cash + '</div><p><b>현장 결제만 가능</b> · 매장에서 <strong>현장 현금</strong> 또는 <strong>현장 카드</strong>로만 결제받습니다. 온라인 선결제·계좌이체·포인트 결제는 받지 않습니다.</p>';
-    }
-
-    var url = (window.BW_DEMO_URL ? window.BW_DEMO_URL(s.id) : location.origin + '/s/' + s.id);
-    if (location.protocol !== 'http:' && location.protocol !== 'https:') url = '(로컬 파일에서는 QR 주소가 열리지 않습니다)';
-    $('qrUrl').textContent = url;
+  function fillQr(s){
+    var url = guestUrl(s.id);
+    var uEl = $('qrUrl'); if (uEl) uEl.textContent = url;
     var canvas = $('qrCanvas');
-    if (canvas && state.owner.qrId !== s.id) {
+    if (canvas) {
       try {
-        var res = drawQR(canvas, location.protocol === 'http:' || location.protocol === 'https:' ? ((window.BW_DEMO_URL ? window.BW_DEMO_URL(s.id) : location.origin + '/s/' + s.id)) : ('BAROWEB STORE ' + s.id));
+        var res = drawQR(canvas, (location.protocol === 'http:' || location.protocol === 'https:') ? url : ('BAROWEB STORE ' + s.id));
         canvas.setAttribute('data-qr-version', String(res.version));
         canvas.setAttribute('data-qr-size', String(res.size));
         state.owner.qrId = s.id;
       } catch (e) { /* QR 생성 실패는 화면을 막지 않는다 */ }
     }
+  }
+
+  function fillSettingsModal(d, s){
+    var body = $('ownerSettingsBody');
+    if (!body) return;
+    var biz = (d && d.biz_type) || bizOf(s);
+    var soundTxt = state.owner.sound ? '소리 켜짐' : '소리 꺼짐';
+    var testTxt = biz === 'reserve' ? '테스트 예약 넣어보기' : (biz === 'callout' ? '테스트 출장 요청 넣어보기' : '테스트 주문 넣어보기');
+    var memoVal = (d && d.push_memo) || '';
+    body.innerHTML =
+      '<div class="settings-sec"><h4>알림·테스트</h4>' +
+        '<div class="row-btns">' +
+          '<button type="button" class="btn sm soft" data-action="sound-toggle" id="soundBtn">' + soundTxt + '</button>' +
+          '<button type="button" class="btn sm soft" data-action="test-order" id="testOrderBtn">' + esc(testTxt) + '</button>' +
+        '</div></div>' +
+      '<div class="settings-sec"><h4>배달 완료 고객 알림 문구</h4>' +
+        '<div class="field"><label for="pushMemoInput">기사가 [수행완료]를 누르면 손님 주문 화면과 알림으로 이 문구가 전달됩니다.</label>' +
+        '<textarea id="pushMemoInput" maxlength="200" placeholder="예: 맛있게 드세요! 문 앞에 두었습니다.">' + esc(memoVal) + '</textarea></div>' +
+        '<p class="form-err" id="pushMemoErr" role="alert" hidden></p>' +
+        '<div class="row-btns"><button type="button" class="btn primary" data-action="save-push-memo" id="pushMemoSaveBtn">알림 문구 저장</button></div></div>' +
+      '<div class="settings-sec"><h4>가게 꾸미기</h4><div id="decorBody"></div></div>' +
+      '<div class="settings-sec"><h4 id="bizSetTitle">배달비·반경 설정</h4><p class="sec-sub" id="bizSetSub"></p><div id="bizSetBody"></div></div>' +
+      '<div class="settings-sec"><h4>계정</h4><div class="row-btns">' +
+        '<button type="button" class="btn sm soft" data-action="open-pw-modal" data-kind="owner" id="ownerPwBtn">비밀번호 변경</button>' +
+        '<button type="button" class="btn sm danger" data-action="owner-logout" id="ownerLogoutBtn">로그아웃</button>' +
+      '</div></div>';
+    if (d) { renderDecor(d); renderBizSettings(d, s); }
+  }
+
+  function openOwnerModal(kind){
+    var s = currentStore();
+    if (!s) return;
+    var d = state.owner.detail && state.owner.detail.id === s.id ? state.owner.detail : null;
+    if (kind === 'qr') {
+      state.modal = { type: 'owner-qr', id: s.id };
+      openOverlay(
+        '<div class="overlay">' +
+          '<div class="sheet" role="dialog" aria-modal="true" aria-label="매장 QR 코드">' +
+            '<div class="sheet-head"><h3>매장 QR 코드</h3>' +
+              '<button type="button" class="icon-btn" data-action="close-modal" aria-label="닫기">' + ICO.close + '</button></div>' +
+            '<div class="sheet-body">' +
+              '<div class="qr-box">' +
+                '<canvas id="qrCanvas" width="480" height="480" aria-label="매장 QR 코드"></canvas>' +
+                '<div class="qr-side"><span class="qr-label">손님 접속 주소</span><div class="qr-url" id="qrUrl"></div>' +
+                  '<div class="actions"><button type="button" class="btn sm primary" data-action="qr-download">QR PNG 다운로드</button></div></div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="sheet-foot"><button type="button" class="btn soft" data-action="close-modal">닫기</button></div>' +
+          '</div>' +
+        '</div>');
+      fillQr(s);
+      return;
+    }
+    state.modal = { type: 'owner-settings', id: s.id };
+    openOverlay(
+      '<div class="overlay">' +
+        '<div class="sheet" role="dialog" aria-modal="true" aria-label="설정">' +
+          '<div class="sheet-head"><h3>⚙️ 설정</h3>' +
+            '<button type="button" class="icon-btn" data-action="close-modal" aria-label="닫기">' + ICO.close + '</button></div>' +
+          '<div class="sheet-body" id="ownerSettingsBody"></div>' +
+          '<div class="sheet-foot"><button type="button" class="btn soft" data-action="close-modal">닫기</button></div>' +
+        '</div>' +
+      '</div>');
+    fillSettingsModal(d, s);
+  }
+
+  function renderOwner(s){
+    var d = state.owner.detail && state.owner.detail.id === s.id ? state.owner.detail : null;
+    if (!d) loadOwnerDetail(s.id);
+    $('storeTitle').textContent = s.name;
+    var st = statusInfo(s);
+    var dot = $('storeStatusDot');
+    if (dot) { dot.className = 'dot ' + st.cls; dot.textContent = st.txt; }
+    $('ownerHomeBtn').setAttribute('data-url', guestUrl(s.id));
+
+    var biz = (d && d.biz_type) || bizOf(s);
+    var word = bizWord(biz);
+    $('menuAdminTitle').textContent = word + ' 관리';
+    $('bulkTitle').textContent = '여러 ' + word + ' 한 번에 넣기';
+    $('bulkMenuBtn').textContent = '여러 ' + word + ' 등록';
+    $('addMenuBtn').textContent = '+ ' + (biz === 'delivery' ? '메뉴' : (biz === 'reserve' ? '시술' : '품목')) + ' 추가';
 
     var mEl = $('menuList');
     if (d) {
       var menu = d.menu || [];
-      $('menuSub').textContent = menu.length + '개 ' + word + ' · 손님 화면에 바로 반영됩니다';
+      $('menuSub').textContent = menu.length + '개 ' + word;
       if (!menu.length) {
         mEl.innerHTML = emptyHtml('등록된 ' + word + '이 없습니다.', '“' + $('addMenuBtn').textContent.trim() + '”로 첫 ' + word + '을 등록해 보세요.');
       } else {
@@ -1407,13 +1400,10 @@
             '</div></div>';
         }).join('');
       }
-      renderDecor(d);
-      renderBizSettings(d, s);
+      if (state.modal && state.modal.type === 'owner-settings' && state.modal.id === s.id) fillSettingsModal(d, s);
     } else {
       $('menuSub').textContent = '불러오는 중…';
       mEl.innerHTML = '';
-      $('decorBody').innerHTML = '';
-      $('bizSetBody').innerHTML = '';
     }
     renderOrders();
     updateOwnerAlert();
@@ -1446,7 +1436,6 @@
             (d.logo_image ? '<button type="button" class="btn sm danger" data-action="remove-logo">로고 삭제</button>' : '') +
           '</div>' +
         '</div>' +
-        '<p class="form-hint">로고를 올리면 가게 이름 옆에 표시됩니다. 없으면 이름만 깔끔하게 보입니다.</p>' +
       '</div>' +
       '<div class="grid2">' +
         fieldHtml('decorBizOwner', '대표자명 (손님 화면 푸터)', '<input id="decorBizOwner" type="text" maxlength="40" value="' + esc(d.biz_owner || '') + '" placeholder="예: 홍길동">') +
@@ -1481,7 +1470,7 @@
     if (biz === 'delivery') {
       var dv = d.delivery || { fee: 3000, free_min: 20000, base_km: 2, extra_unit_m: 500, extra_fee: 500, max_km: 5 };
       title.textContent = '배달비·반경 설정';
-      sub.textContent = '기본 반경을 넘으면 거리만큼 추가 배달료가 붙습니다. 손님 주문 화면에 바로 반영됩니다.';
+      sub.textContent = '기본 반경을 넘으면 거리만큼 추가 배달료가 붙습니다.';
       el.innerHTML =
         '<div class="grid2">' +
           fieldHtml('setDeliveryFee', '기본 배달비 (원)', '<input id="setDeliveryFee" type="number" inputmode="numeric" min="0" step="100" value="' + esc(dv.fee) + '">') +
@@ -1491,7 +1480,7 @@
           fieldHtml('setExtraUnit', '초과 거리 단위 (m)', '<input id="setExtraUnit" type="number" inputmode="numeric" min="50" step="50" value="' + esc(dv.extra_unit_m) + '">') +
           fieldHtml('setExtraFee', '단위당 추가 배달료 (원)', '<input id="setExtraFee" type="number" inputmode="numeric" min="0" step="100" value="' + esc(dv.extra_fee) + '">') +
         '</div>' +
-        '<p class="form-hint">예: 기본 반경 2km · 초과 500m당 500원 · 최대 5km. 최대 거리를 넘는 주문은 손님 화면에서 막힙니다.</p>' +
+        '<p class="form-hint">예: 기본 반경 2km · 초과 500m당 500원 · 최대 5km</p>' +
         '<p class="form-err" id="bizSetErr" role="alert" hidden></p>' +
         '<button type="button" class="btn primary block-btn" data-action="save-delivery" id="deliverySaveBtn">배달비·반경 저장</button>';
     } else if (biz === 'reserve') {
@@ -1548,7 +1537,7 @@
     var cnt = Number(sm.count || 0), done = Number(sm.completed || 0);
     var can = Number(sm.cancelled || 0), sales = Number(sm.sales || 0);
     var tests = Number(sm.test_count || 0);
-    el.className = 'sales-bar' + (sales > 0 ? '' : ' empty');
+    el.className = 'sales-bar' + (sales > 0 ? '' : ' zero');
     el.innerHTML =
       '<span class="sb-item">오늘 접수 <b>' + cnt + '건</b></span>' +
       '<span class="sb-item">완료 <b>' + done + '건</b></span>' +
@@ -1565,6 +1554,15 @@
     return '<span class="tag cancel">주문 취소</span>';
   }
 
+  function dispatchTagHtml(o){
+    var ds = o.dispatch_status || '';
+    if (ds === 'waiting') return '<span class="tag dispatch">배송 대기</span>';
+    if (ds === 'assigned') return '<span class="tag assigned">배차됨' + (o.rider_name ? ' · ' + esc(o.rider_name) : '') + '</span>';
+    if (ds === 'picked_up') return '<span class="tag assigned">픽업 완료' + (o.rider_name ? ' · ' + esc(o.rider_name) : '') + '</span>';
+    if (ds === 'done') return '<span class="tag done">배송 완료' + (o.rider_name ? ' · ' + esc(o.rider_name) : '') + '</span>';
+    return '';
+  }
+
   function renderOrders(){
     var el = $('orderBoard');
     if (!el) return;
@@ -1572,10 +1570,9 @@
     var biz = (d && d.biz_type) || bizOf(currentStore());
     var list = state.owner.orders || [];
     var word = biz === 'reserve' ? '예약' : (biz === 'callout' ? '출장 요청' : '주문');
-    $('orderSub').textContent = '새 ' + word + ' ' + state.owner.newCount + '건 · 전체 ' + list.length + '건 (1.5초마다 자동 확인)';
     renderSalesBar();
     if (!list.length) {
-      el.innerHTML = '<div class="order-empty">아직 들어온 ' + word + '이 없습니다.<br>“' + (biz === 'reserve' ? '테스트 예약' : biz === 'callout' ? '테스트 출장 요청' : '테스트 주문') + ' 넣어보기”를 눌러 알림음과 접수판을 확인해 보세요.</div>';
+      el.innerHTML = '<div class="order-empty">아직 들어온 ' + word + '이 없습니다.</div>';
       return;
     }
     el.innerHTML = list.map(function(o){
@@ -1584,6 +1581,8 @@
       var isCancelled = o.status === 'cancelled';
       var isReserve = o.order_type === 'reserve';
       var isCallout = o.order_type === 'callout';
+      var isDelivery = (o.order_type === 'cash' || o.order_type === 'card') && (o.delivery_mode || 'delivery') !== 'pickup';
+      var ds = o.dispatch_status || '';
       var payTxt = isReserve ? '예약' : (isCallout ? '출장 요청' : (o.order_type === 'card' ? '현장 카드' : '현장 현금'));
       var items = (o.items || []).map(function(it){
         return '<li><span>' + esc(it.name) + ' × ' + it.qty + '</span><span>' + won(Number(it.price || 0) * it.qty) + '</span></li>';
@@ -1602,15 +1601,16 @@
         meta += '<div class="order-meta"><span>배달 ' + (Number(o.distance_km) || 0) + 'km</span><span>배달비 ' + (Number(o.delivery_fee) > 0 ? won(o.delivery_fee) : '무료') + '</span></div>';
       }
       var sumLabel = (isReserve || isCallout) ? '예상 금액' : '합계';
-      var nameLabel = isReserve ? '예약자' : (isCallout ? '요청자' : '주문자');
       var btns = '';
       if (isNew) {
         btns = '<div class="order-btns">' +
+          (isDelivery && !ds ? '<button type="button" class="btn sm soft" data-action="request-rider" data-id="' + o.id + '">배송요청</button>' : '') +
           '<button type="button" class="btn sm danger" data-action="cancel-order" data-id="' + o.id + '">주문 취소</button>' +
           '<button type="button" class="btn primary" data-action="confirm-order" data-id="' + o.id + '">접수 확인</button>' +
         '</div>';
       } else if (isConfirmed) {
         btns = '<div class="order-btns">' +
+          (isDelivery && !ds ? '<button type="button" class="btn sm soft" data-action="request-rider" data-id="' + o.id + '">배송요청</button>' : '') +
           '<button type="button" class="btn sm danger" data-action="cancel-order" data-id="' + o.id + '">주문 취소</button>' +
           '<button type="button" class="btn good" data-action="complete-order" data-id="' + o.id + '">처리 완료</button>' +
         '</div>';
@@ -1619,13 +1619,13 @@
       } else {
         btns = '<span class="tag cancel">주문 취소</span>';
       }
-      return '<article class="order-card ' + (isNew ? 'new' : 'done') + (isCancelled ? ' cancelled' : '') + '" data-order="' + o.id + '" data-status="' + o.status + '" data-type="' + esc(o.order_type) + '">' +
+      return '<article class="order-card ' + (isNew ? 'new' : 'done') + (isCancelled ? ' cancelled' : '') + '" data-order="' + o.id + '" data-status="' + o.status + '" data-dispatch="' + esc(ds) + '" data-type="' + esc(o.order_type) + '">' +
         '<div class="order-top"><b>' + esc(o.order_no) + '</b>' +
           orderTagHtml(o, biz) +
+          dispatchTagHtml(o) +
           '<span class="tag pay">' + payTxt + '</span>' +
           (o.is_test ? '<span class="tag warn">테스트</span>' : '') +
           '<span class="time">' + esc(time) + '</span></div>' +
-        (o.customer_name ? '<div style="font-size:12.5px;color:var(--muted);margin-top:4px">' + nameLabel + ' · ' + esc(o.customer_name) + '</div>' : '') +
         meta +
         (o.memo ? '<p class="order-memo">' + (isCallout ? '증상·요청 · ' : '요청 · ') + esc(o.memo) + '</p>' : '') +
         (isCancelled && o.cancel_reason ? '<p class="order-reason">취소 사유 · ' + esc(o.cancel_reason) + '</p>' : '') +
@@ -1633,6 +1633,13 @@
         (items ? '<ul class="order-items">' + items + '</ul>' : '') +
         '<div class="order-foot"><span class="sum">' + sumLabel + '<b>' + won(o.total) + '</b></span>' + btns + '</div></article>';
     }).join('');
+  }
+
+  function requestRider(id){
+    return api('POST', 'api/orders/' + id + '/dispatch', { action: 'request' }).then(function(){
+      toast('배송요청을 기사 대기 콜로 올렸습니다.');
+      return pollOrders();
+    }).catch(function(e){ toast(e.message || '배송요청을 올리지 못했습니다.'); });
   }
 
   function updateAlertAttr(){
@@ -1783,11 +1790,11 @@
     if (errEl) { errEl.hidden = true; errEl.textContent = ''; }
     var loginId = (($('ownerId') && $('ownerId').value) || '').trim();
     var password = (($('ownerPin') && $('ownerPin').value) || '').trim();
-    if (!loginId) { showErr('점주 아이디를 입력해 주세요.'); var i1 = $('ownerId'); if (i1) i1.focus(); return; }
+    if (!loginId) { showErr('사장님 아이디를 입력해 주세요.'); var i1 = $('ownerId'); if (i1) i1.focus(); return; }
     if (!password) { showErr('비밀번호를 입력해 주세요.'); var i2 = $('ownerPin'); if (i2) i2.focus(); return; }
     api('POST', 'api/owner-login', { login_id: loginId, password: password }).then(function(res){
       var st = res && res.store;
-      if (!st || !st.id) { showErr('점주 아이디 또는 비밀번호가 맞지 않습니다.'); return; }
+      if (!st || !st.id) { showErr('사장님 아이디 또는 비밀번호가 맞지 않습니다.'); return; }
       if (state.storeId !== st.id) {
         resetOwnerState();
         state.storeId = st.id;
@@ -1799,9 +1806,9 @@
       saveSession();
       render();
       startOwner(st.id);
-      toast('점주 화면에 들어왔습니다.');
+      toast('사장님 화면에 들어왔습니다.');
     }).catch(function(e){
-      showErr(e.message || '점주 아이디 또는 비밀번호가 맞지 않습니다.');
+      showErr(e.message || '사장님 아이디 또는 비밀번호가 맞지 않습니다.');
     });
   }
 
@@ -1814,7 +1821,7 @@
     });
   }
 
-  // ------------------------------------------------------------------ 본사·파트너·점주 로그인
+  // ------------------------------------------------------------------ 본사·파트너·사장님 로그인
   function hqLogin(pin){
     var errEl = $('hqGateErr');
     function showErr(msg){ if (errEl) { errEl.textContent = msg; errEl.hidden = false; } }
@@ -1849,7 +1856,7 @@
   // ------------------------------------------------------------------ 비밀번호 변경 모달 (역할별 공용 1개)
   function openPwModal(kind){
     kind = (kind === 'partner' || kind === 'owner') ? kind : 'hq';
-    var titles = { hq: '본사 비밀번호 변경', partner: '파트너 비밀번호 변경', owner: '점주 비밀번호 변경' };
+    var titles = { hq: '본사 비밀번호 변경', partner: '파트너 비밀번호 변경', owner: '사장님 비밀번호 변경' };
     state.modal = { type: 'pw', kind: kind };
     openOverlay(
       '<div class="overlay">' +
@@ -1859,13 +1866,10 @@
           '<div class="sheet-body">' +
             (kind !== 'owner'
               ? '<div class="field"><label for="pwCur">현재 비밀번호</label>' +
-                  '<input id="pwCur" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="현재 비밀번호"></div>'
+                  pwWrap('pwCur', '<input id="pwCur" type="password" autocomplete="off" maxlength="20" placeholder="현재 비밀번호">') + '</div>'
               : '') +
-            '<div class="field"><label for="pwNew">새 비밀번호 (4~6자리)</label>' +
-              '<input id="pwNew" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="새 비밀번호 (4~6자리 숫자)"></div>' +
-            '<p class="form-hint">' + (kind === 'owner'
-              ? '새 비밀번호를 저장하면 다음 로그인부터 적용됩니다.'
-              : '현재 비밀번호를 확인한 뒤 새 번호로 바꿉니다. 다음 로그인부터 새 비밀번호를 사용합니다.') + '</p>' +
+            '<div class="field"><label for="pwNew">새 비밀번호 (4~20자)</label>' +
+              pwWrap('pwNew', '<input id="pwNew" type="password" autocomplete="off" maxlength="20" placeholder="새 비밀번호 (공백 없이 4~20자)">') + '</div>' +
             '<p class="form-err" id="pwErr" role="alert" hidden></p>' +
           '</div>' +
           '<div class="sheet-foot">' +
@@ -1889,7 +1893,7 @@
       showErr(m.kind === 'hq' ? '현재 본사 비밀번호를 입력해 주세요.' : '현재 파트너 비밀번호를 입력해 주세요.');
       return;
     }
-    if (!/^\d{4,6}$/.test(next)) { showErr('새 비밀번호는 4~6자리 숫자로 입력해 주세요.'); return; }
+    if (!/^\S{4,20}$/.test(next)) { showErr('새 비밀번호는 공백 없이 4~20자로 입력해 주세요.'); return; }
     var btn = form.querySelector('#pwSubmitBtn');
     var req;
     if (m.kind === 'hq') {
@@ -1907,7 +1911,7 @@
     req.then(function(){
       var kind = m.kind;
       closeModal();
-      toast(kind === 'hq' ? '본사 비밀번호를 변경했습니다.' : (kind === 'partner' ? '파트너 비밀번호를 변경했습니다.' : '점주 비밀번호를 변경했습니다.'));
+      toast(kind === 'hq' ? '본사 비밀번호를 변경했습니다.' : (kind === 'partner' ? '파트너 비밀번호를 변경했습니다.' : '사장님 비밀번호를 변경했습니다.'));
       return refresh();
     }).catch(function(e){
       if (btn) btn.disabled = false;
@@ -1916,7 +1920,8 @@
   }
 
   // ------------------------------------------------------------------ 계정 발급 안내 모달
-  function copyTextToClipboard(text){
+  function copyTextToClipboard(text, okMsg){
+    var okText = okMsg || '안내 문구를 복사했습니다.';
     function fallback(){
       try {
         var ta = document.createElement('textarea');
@@ -1929,21 +1934,21 @@
         var ok = false;
         try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
         document.body.removeChild(ta);
-        toast(ok ? '안내 문구를 복사했습니다.' : '복사가 안 되면 위 안내 문구를 길게 눌러 직접 복사해 주세요.');
+        toast(ok ? okText : '복사가 안 되면 화면의 내용을 길게 눌러 직접 복사해 주세요.');
       } catch (e3) {
-        toast('복사가 안 되면 위 안내 문구를 길게 눌러 직접 복사해 주세요.');
+        toast('복사가 안 되면 화면의 내용을 길게 눌러 직접 복사해 주세요.');
       }
     }
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function(){ toast('안내 문구를 복사했습니다.'); }, fallback);
+      navigator.clipboard.writeText(text).then(function(){ toast(okText); }, fallback);
     } else fallback();
   }
 
   function openAccountModal(opts){
     opts = opts || {};
     var isPartner = opts.kind === 'partner';
-    var title = isPartner ? '파트너 계정이 발급되었습니다' : '점주 계정이 발급되었습니다';
-    var copyText = '[바로웹] ' + opts.name + (isPartner ? ' 파트너 계정' : ' 점주 계정') +
+    var title = isPartner ? '파트너 계정이 발급되었습니다' : '사장님 계정이 발급되었습니다';
+    var copyText = '[바로웹] ' + opts.name + (isPartner ? ' 파트너 계정' : ' 사장님 계정') +
       '\n아이디: ' + opts.loginId + '\n비밀번호: ' + opts.password;
     state.modal = { type: 'account', kind: opts.kind, onConfirm: opts.onConfirm || null, copyText: copyText };
     openOverlay(
@@ -1954,12 +1959,11 @@
           '<div class="sheet-body">' +
             '<p class="acct-name">' + esc(opts.name) + '</p>' +
             '<div class="acct-box">' +
-              '<div class="acct-row"><span>' + (isPartner ? '파트너 아이디' : '점주 아이디') + '</span><b id="acctLoginId">' + esc(opts.loginId) + '</b></div>' +
+              '<div class="acct-row"><span>' + (isPartner ? '파트너 아이디' : '사장님 아이디') + '</span><b id="acctLoginId">' + esc(opts.loginId) + '</b></div>' +
               '<div class="acct-row"><span>비밀번호</span><b id="acctPassword">' + esc(opts.password) + '</b></div>' +
             '</div>' +
             '<div class="acct-msg" id="acctMsg" aria-label="안내 문구">' + esc(copyText) + '</div>' +
             '<p class="acct-warn">' + ICO.warn + '<span>이 비밀번호는 지금만 보입니다. 창을 닫으면 다시 확인할 수 없으니 안내 문구를 복사해 꼭 전달해 주세요.</span></p>' +
-            '<p class="form-hint">아이디와 비밀번호를 받은 사람만 해당 화면에 들어갈 수 있습니다. 비밀번호는 각 화면의 “비밀번호 변경”에서 바꿀 수 있습니다.</p>' +
           '</div>' +
           '<div class="sheet-foot acct-foot">' +
             '<button type="button" class="btn soft" data-action="copy-account" id="acctCopyBtn">안내 문구 복사</button>' +
@@ -1992,14 +1996,14 @@
   function resetStorePassword(id){
     var s = findStore(id);
     if (!s) return;
-    openConfirm({ title: '점주 비밀번호 재발급',
-      message: s.name + '의 점주 비밀번호를 새로 발급할까요?\n새 6자리 비밀번호가 발급되고, 이전 비밀번호는 더 이상 쓸 수 없습니다.',
+    openConfirm({ title: '사장님 비밀번호 재발급',
+      message: s.name + '의 사장님 비밀번호를 새로 발급할까요?\n새 6자리 비밀번호가 발급되고, 이전 비밀번호는 더 이상 쓸 수 없습니다.',
       confirmText: '재발급', danger: true,
       onConfirm: function(){
         api('POST', 'api/stores/' + s.id + '/reset-password', {}).then(function(res){
           setOwnerAuthed(s.id, false);
           if (state.storeId === s.id) { state.owner.authed = false; state.owner.detail = null; }
-          toast(s.name + '의 점주 비밀번호를 재발급했습니다.');
+          toast(s.name + '의 사장님 비밀번호를 재발급했습니다.');
           return refresh().then(function(){
             openAccountModal({ kind: 'owner', name: s.name,
               loginId: (res && res.login_id) || s.owner_id || '',
@@ -2242,7 +2246,7 @@
     var isTerms = doc === 'terms';
     var termsHtml =
       '<h4>제1조 (목적)</h4><p>본 약관은 바로웹이 본사·파트너·가맹점에게 제공하는 가게 홈페이지 제작·관리 및 주문·예약·출장 접수 관리 서비스의 이용 조건과 절차를 정합니다.</p>' +
-      '<h4>제2조 (서비스 내용)</h4><p>본사·파트너는 가맹점과 지역 담당 정보를 관리하고 가게 홈페이지 및 영업용 홈페이지를 만들 수 있습니다. 가맹점은 점주 화면에서 메뉴·사진·주문·예약·출장 요청을 관리할 수 있습니다. 온라인 선결제는 제공하지 않으며 결제는 매장 현장에서 이루어집니다.</p>' +
+      '<h4>제2조 (서비스 내용)</h4><p>본사·파트너는 가맹점과 지역 담당 정보를 관리하고 가게 홈페이지 및 내 홈페이지를 만들 수 있습니다. 가맹점은 점주 화면에서 메뉴·사진·주문·예약·출장 요청을 관리할 수 있습니다. 온라인 선결제는 제공하지 않으며 결제는 매장 현장에서 이루어집니다.</p>' +
       '<h4>제3조 (이용자의 의무)</h4><p>이용자는 계정과 점주 비밀번호를 안전하게 관리해야 하며, 허위 정보나 타인의 정보를 무단으로 입력·도용해서는 안 됩니다.</p>' +
       '<h4>제4조 (운영 정지 및 이용 제한)</h4><p>본사는 운영 정책에 따라 파트너 또는 가맹점의 운영을 일시 정지할 수 있으며, 정지 시 해당 홈페이지와 주문 접수 화면은 중지 안내로 전환됩니다.</p>' +
       '<h4>제5조 (책임의 범위)</h4><p>서비스는 제공된 정보와 시스템 상태를 기준으로 제공되며, 천재지변·통신 장애 등 귀책 사유 없는 사유로 인한 지연에 대해서는 성실히 협의합니다.</p>' +
@@ -2267,13 +2271,20 @@
   }
 
   // ------------------------------------------------------------------ 파트너 배경 테마 프리셋 6종
+  // 파트너 내 홈페이지 배경 6종 — 배경 이미지(그라데이션+일러스트)와 문구가 함께 바뀐다.
   var PARTNER_THEMES = [
-    { id: 'blue', label: '딥블루', bg: 'linear-gradient(135deg,#0b1220,#2563eb)' },
-    { id: 'emerald', label: '에메랄드', bg: 'linear-gradient(135deg,#04201c,#059669)' },
-    { id: 'rose', label: '로즈코랄', bg: 'linear-gradient(135deg,#2a0a17,#e11d48)' },
-    { id: 'amber', label: '웜앰버', bg: 'linear-gradient(135deg,#2b1607,#b45309)' },
-    { id: 'charcoal', label: '모던차콜', bg: 'linear-gradient(135deg,#0f1115,#475569)' },
-    { id: 'lavender', label: '라벤더', bg: 'linear-gradient(135deg,#1b1236,#7c3aed)' }
+    { id: 'blue', label: '딥블루', bg: 'linear-gradient(150deg,#0b1220 0%,#132242 60%,#0b1220 100%)',
+      headline: '가게 홈페이지 하나로,\n손님이 다시 찾아옵니다', lead: '동네 가게를 위한 모바일 홈페이지. 메뉴판·사진·매장 QR 주문판까지 한 번에 준비해 드립니다.' },
+    { id: 'emerald', label: '에메랄드', bg: 'linear-gradient(150deg,#04201c 0%,#0c4a3e 60%,#04201c 100%)',
+      headline: '동네 가게의 첫인상,\n홈페이지에서 시작됩니다', lead: '가게의 메뉴판·사진·매장 QR 주문까지 한 번에 준비해 드립니다. 오픈 후에도 직접 찾아가 도와드립니다.' },
+    { id: 'rose', label: '로즈코랄', bg: 'linear-gradient(150deg,#2a0a17 0%,#4c1028 60%,#2a0a17 100%)',
+      headline: '손님이 다시 찾아오는\n우리 가게 온라인 창구', lead: '사장님의 가게를 돋보이는 모바일 홈페이지로 만들어 드립니다. 메뉴·사진·QR 주문을 한 화면에 담아 드립니다.' },
+    { id: 'amber', label: '웜앰버', bg: 'linear-gradient(150deg,#2b1607 0%,#4a2410 60%,#2b1607 100%)',
+      headline: '작은 가게도\n제대로 알리면 달라집니다', lead: '가게를 찾는 손님의 눈에 들도록 모바일 홈페이지와 매장 QR 주문판을 준비해 드립니다. 쓰는 법까지 직접 안내합니다.' },
+    { id: 'charcoal', label: '모던차콜', bg: 'linear-gradient(150deg,#0f1115 0%,#262b34 60%,#0f1115 100%)',
+      headline: '복잡한 건 빼고,\n꼭 필요한 것만 담았습니다', lead: '가게에 꼭 필요한 메뉴판·연락처·QR 주문만 간결하게 담아 모바일 홈페이지를 만들어 드립니다.' },
+    { id: 'lavender', label: '라벤더', bg: 'linear-gradient(150deg,#1b1236 0%,#2e2060 60%,#1b1236 100%)',
+      headline: '오늘 문 열었어도\n손님은 온라인에서 먼저 찾습니다', lead: '가게가 먼저 검색되고 눈에 띄도록 모바일 홈페이지 제작과 QR 주문 세팅을 도와드립니다.' }
   ];
   function themeInfo(id){
     for (var i = 0; i < PARTNER_THEMES.length; i++) if (PARTNER_THEMES[i].id === id) return PARTNER_THEMES[i];
@@ -2283,12 +2294,10 @@
     for (var i = 0; i < PARTNER_THEMES.length; i++) if (PARTNER_THEMES[i].id === id) return PARTNER_THEMES[(i + 1) % PARTNER_THEMES.length].id;
     return PARTNER_THEMES[0].id;
   }
-  function themeChipsHtml(current, actionName){
-    return PARTNER_THEMES.map(function(t){
-      var on = t.id === current;
-      return '<button type="button" class="theme-chip' + (on ? ' on' : '') + '" data-action="' + actionName + '" data-theme="' + t.id + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
-        '<i style="background:' + t.bg + '"></i><span>' + esc(t.label) + '</span></button>';
-    }).join('');
+  function themePreviewHtml(id){
+    var t = themeInfo(id);
+    return '<div class="tp-hero" style="background:radial-gradient(300px 160px at 88% -10%,rgba(255,255,255,.22),transparent 62%),' + t.bg + '">' +
+      '<b>' + esc(t.headline).replace(/\n/g, '<br>') + '</b><span>' + esc(t.lead) + '</span></div>';
   }
 
   // ------------------------------------------------------------------ 날짜(구매·만료) 도우미
@@ -2503,6 +2512,7 @@
       var mEl = $('ag-memo');
       if (mEl) mEl.value = defaultAgencyMemo(txt);
     }
+    updateRegionSummary();
   }
 
   function handleAgencyCoverFile(file, ctxName){
@@ -2515,7 +2525,7 @@
         return;
       }
       var ag = currentAgency(); if (!ag) return;
-      patchAgencyDecor(ag.id, { cover_image: dataUrl }, '대표 사진을 저장했습니다. 영업 홈페이지 상단 배경에 우선 적용됩니다.');
+      patchAgencyDecor(ag.id, { cover_image: dataUrl }, '대표 사진을 저장했습니다. 내 홈페이지에 바로 반영됩니다.');
     });
   }
   function handleAgencyLogoFile(file, ctxName){
@@ -2528,7 +2538,7 @@
         return;
       }
       var ag = currentAgency(); if (!ag) return;
-      patchAgencyDecor(ag.id, { logo_image: dataUrl }, '로고 이미지를 저장했습니다. 영업 홈페이지 이름 옆에 바로 반영됩니다.');
+      patchAgencyDecor(ag.id, { logo_image: dataUrl }, '로고 이미지를 저장했습니다. 내 홈페이지 이름 옆에 바로 반영됩니다.');
     });
   }
   function patchAgencyDecor(aid, payload, okMsg){
@@ -2537,24 +2547,27 @@
     return api('PATCH', 'api/agencies/' + aid, payload).then(function(){
       state.busy = false;
       toast(okMsg);
-      return refresh();
+      return refresh().then(function(){
+        if (state.role === 'partner') loadPartnerLivePreview(aid);
+      });
     }).catch(function(e){ state.busy = false; toast(e.message || '저장하지 못했습니다.'); });
   }
   function updateAgencyModalThemeDom(themeId){
     var m = state.modal;
     if (!m || m.type !== 'agency') return;
     m.theme = themeId;
-    var chips = $('agThemeChips');
-    if (chips){
-      var btns = chips.querySelectorAll('.theme-chip');
-      for (var i = 0; i < btns.length; i++){
-        var on = btns[i].getAttribute('data-theme') === themeId;
-        btns[i].classList.toggle('on', on);
-        btns[i].setAttribute('aria-pressed', on ? 'true' : 'false');
-      }
-    }
     var nm = $('agThemeName');
     if (nm) nm.textContent = '배경: ' + themeInfo(themeId).label;
+    var pv = $('agThemePreview');
+    if (pv) pv.innerHTML = themePreviewHtml(themeId);
+  }
+  function updateRegionSummary(){
+    var m = state.modal;
+    if (!m || m.type !== 'agency') return;
+    var el = $('regSummary');
+    if (!el) return;
+    var n = (m.regSel || []).length + (m.regExtra || []).length;
+    el.textContent = n ? (n + '곳 선택됨 · 펼쳐서 변경') : '선택 없음 · 눌러서 고르기';
   }
 
   function openAgencyForm(agency){
@@ -2570,28 +2583,28 @@
     };
     var agTheme = themeInfo(state.modal.theme);
     var agCover = state.modal.cover, agLogo = state.modal.logo;
+    var regCount = state.modal.regSel.length + state.modal.regExtra.length;
     openOverlay(
       '<div class="overlay">' +
         '<form class="sheet" id="agencyForm" novalidate>' +
           '<div class="sheet-head"><h3>' + (agency ? '파트너 수정' : '파트너 생성') + '</h3>' +
             '<button type="button" class="icon-btn" data-action="close-modal" aria-label="닫기">' + ICO.close + '</button></div>' +
           '<div class="sheet-body">' +
-            '<p class="form-hint" style="margin-top:2px">저장하면 지역 사장님 대상 <b>영업용 홈페이지</b>(제작 대행 소개·문의)가 자동으로 만들어집니다.' +
-              (agency ? '' : ' 파트너 아이디와 6자리 비밀번호도 함께 발급되어 저장 직후 화면에 보여집니다.') + '</p>' +
-            (agency
-              ? '<div class="field"><span class="field-label">파트너 아이디</span>' +
-                  '<div class="readonly-box" id="ag-loginIdBox"><span>' + esc(agency.login_id || '-') + '</span><small>로그인 아이디 · 비밀번호는 목록의 ‘비번 재발급’</small></div></div>'
-              : '') +
+            '<div class="half-row">' +
+              fieldHtml('ag-loginId', '파트너 아이디', '<input id="ag-loginId" name="login_id" type="text" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="예: seosan1" value="' + esc(agency ? (agency.login_id || '') : '') + '">') +
+              fieldHtml('ag-password', agency ? '비밀번호 (비우면 유지)' : '비밀번호', pwWrap('ag-password', '<input id="ag-password" name="password" type="password" maxlength="20" autocomplete="off" placeholder="4~20자">')) +
+            '</div>' +
             fieldHtml('ag-name', '파트너 이름', '<input id="ag-name" name="name" type="text" maxlength="60" autocomplete="off" placeholder="예: 서산 1지점" value="' + esc(a.name) + '">', true) +
             '<div class="field"><span class="field-label" id="ag-regionLabel">담당 지역</span>' +
-              '<div class="reg-picker" id="regionPickerBox" aria-labelledby="ag-regionLabel">' + regionPickerInnerHtml(state.modal) + '</div>' +
+              '<details class="reg-details" id="regionDetails"><summary><span>담당 지역 고르기</span><em id="regSummary">' + (regCount ? (regCount + '곳 선택됨 · 펼쳐서 변경') : '선택 없음 · 눌러서 고르기') + '</em></summary>' +
+              '<div class="reg-picker" id="regionPickerBox" aria-labelledby="ag-regionLabel">' + regionPickerInnerHtml(state.modal) + '</div></details>' +
               '<input type="hidden" name="region" id="ag-region" value="' + esc(regionText) + '">' +
             '</div>' +
             fieldHtml('ag-manager', '담당자', '<input id="ag-manager" name="manager" type="text" maxlength="40" autocomplete="off" placeholder="예: 김서산" value="' + esc(a.manager) + '">') +
             fieldHtml('ag-phone', '연락처', '<input id="ag-phone" name="phone" type="tel" inputmode="tel" maxlength="30" autocomplete="off" placeholder="예: 010-0000-0000" value="' + esc(a.phone) + '">') +
             fieldHtml('ag-memo', '소개 메모', '<textarea id="ag-memo" name="memo" maxlength="200" placeholder="담당 지역이나 영업 메모 (선택)">' + esc(initMemo) + '</textarea>') +
-            '<div class="field"><span class="field-label">영업 홈페이지 꾸미기 (선택)</span>' +
-              '<div class="decor-block"><span class="field-label">대표 사진 (상단 히어로 배경 · 올린 사진이 배경 테마보다 우선)</span>' +
+            '<div class="field"><span class="field-label">내 홈페이지 꾸미기 (선택)</span>' +
+              '<div class="decor-block"><span class="field-label">대표 사진</span>' +
                 '<div class="cover-admin" id="agCoverAdmin">' +
                   '<div class="cover-thumb" id="ag-coverPrev">' + (agCover ? '<img src="' + esc(agCover) + '" alt="대표 사진">' : '사진 없음') + '</div>' +
                   '<div class="actions"><input type="file" id="ag-coverFile" accept="image/*" hidden>' +
@@ -2607,17 +2620,16 @@
                     '<button type="button" class="btn sm danger" data-action="form-remove-agency-logo" id="ag-logoRemove"' + (agLogo ? '' : ' hidden') + '>로고 삭제</button></div>' +
                 '</div>' +
               '</div>' +
-              '<div class="decor-block"><div class="theme-row"><span class="field-label" style="margin-bottom:0">배경 테마</span><span class="theme-now" id="agThemeName">배경: ' + esc(agTheme.label) + '</span></div>' +
-                '<div class="theme-chips" id="agThemeChips">' + themeChipsHtml(agTheme.id, 'pick-agency-theme') + '</div>' +
-                '<button type="button" class="btn sm soft theme-cycle" data-action="cycle-agency-theme" id="agThemeCycle">↻ 배경 바꾸기(새로고침)</button>' +
-                '<p class="form-hint">배경 바꾸기(새로고침)를 누를 때마다 6가지 배경 테마가 순서대로 바뀝니다. 직접 올린 대표 사진이 있으면 사진이 먼저 적용되고, 사진이 없으면 선택한 테마가 적용됩니다.</p>' +
+              '<div class="decor-block"><div class="theme-row"><span class="theme-now" id="agThemeName">배경: ' + esc(agTheme.label) + '</span>' +
+                '<button type="button" class="btn sm soft" data-action="cycle-agency-theme" id="agThemeCycle">↻ 배경 새로고침</button></div>' +
+                '<div class="theme-preview" id="agThemePreview">' + themePreviewHtml(agTheme.id) + '</div>' +
               '</div>' +
             '</div>' +
             '<p class="form-err" id="formErr" role="alert" hidden></p>' +
           '</div>' +
           '<div class="sheet-foot">' +
             '<button type="button" class="btn soft" data-action="close-modal">취소</button>' +
-            '<button type="submit" class="btn primary" id="submitBtn">' + (agency ? '수정 저장' : '파트너 생성 · 영업 홈페이지 자동 생성') + '</button>' +
+            '<button type="submit" class="btn primary" id="submitBtn">' + (agency ? '수정 저장' : '파트너 생성') + '</button>' +
           '</div>' +
         '</form>' +
       '</div>'
@@ -2720,10 +2732,10 @@
             fieldHtml('st-desc', '소개 문구', '<textarea id="st-desc" name="description" maxlength="300" placeholder="비우면 고른 업종의 기본 문구로 자동 생성">' + esc(s.description) + '</textarea>') +
             fieldHtml('st-hours', '운영시간', '<input id="st-hours" name="hours" type="text" maxlength="60" autocomplete="off" placeholder="예: 매일 10:00~21:00" value="' + esc(s.hours) + '">') +
             fieldHtml('st-price', '가격·요금 안내', '<input id="st-price" name="price_note" type="text" maxlength="160" autocomplete="off" placeholder="예: 모든 가격 부가세 포함" value="' + esc(s.price_note) + '">') +
-            (store
-              ? '<div class="field"><span class="field-label">점주 아이디</span>' +
-                  '<div class="readonly-box" id="st-ownerIdBox"><span>' + esc(s.owner_id || store.owner_id || '-') + '</span><small>비밀번호는 목록의 ‘비번 재발급’에서 새로 발급</small></div></div>'
-              : '<p class="form-hint">저장하면 점주 아이디와 6자리 비밀번호가 자동으로 발급되어 화면에 보여집니다. 안내 문구를 복사해 점주에게 전달하세요.</p>') +
+            '<div class="half-row">' +
+              fieldHtml('st-ownerId', '사장님 아이디', '<input id="st-ownerId" name="owner_id" type="text" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="예: cheongdam1" value="' + esc(s.owner_id || (store && store.owner_id) || '') + '">') +
+              fieldHtml('st-ownerPin', store ? '비밀번호 (비우면 유지)' : '비밀번호', pwWrap('st-ownerPin', '<input id="st-ownerPin" name="password" type="password" maxlength="20" autocomplete="off" placeholder="4~20자">')) +
+            '</div>' +
             '<div class="field"><span class="field-label">구매·만료 관리</span>' +
               '<div class="grid2">' +
                 fieldHtml('st-purchased', '구매(개통)일', '<input id="st-purchased" name="purchased_at" type="date" value="' + esc(s.purchased_at || '') + '">') +
@@ -2745,12 +2757,11 @@
                 '<div class="photo-side"><input type="file" id="st-coverFile" accept="image/*" hidden>' +
                   '<label class="file-btn" for="st-coverFile">' + ICO.photo + ' 사진 선택</label>' +
                   '<button type="button" class="btn sm danger" data-action="form-remove-cover" id="st-coverRemove"' + (s.cover_image ? '' : ' hidden') + '>사진 삭제</button></div></div></div>' +
-            '<p class="form-hint">업종을 고르면 어울리는 색감·일러스트·기본 메뉴가 자동으로 들어가고, 저장 직후 방금 만든 홈페이지가 자동으로 열립니다.</p>' +
             '<p class="form-err" id="formErr" role="alert" hidden></p>' +
           '</div>' +
           '<div class="sheet-foot">' +
             '<button type="button" class="btn soft" data-action="close-modal">취소</button>' +
-            '<button type="submit" class="btn primary" id="submitBtn">' + (store ? '수정 저장 · 홈페이지 열기' : '가맹점 생성 · 홈페이지 자동 열기') + '</button>' +
+            '<button type="submit" class="btn primary" id="submitBtn">' + (store ? '수정 저장' : '가맹점 생성') + '</button>' +
           '</div>' +
         '</form>' +
       '</div>'
@@ -2854,23 +2865,15 @@
     var tag = paused
       ? '<span class="tag warn">일시 중지 화면</span>'
       : '<span class="tag on">운영 중</span>';
-    var phoneOn = state.pvSize !== 'wide';
-    var label = p.kind === 'partner' ? '영업 홈페이지' : '홈페이지';
+    var label = p.kind === 'partner' ? '내 홈페이지' : '홈페이지';
     openOverlay(
       '<div class="pv">' +
         '<div class="pv-head">' +
           '<button type="button" class="icon-btn" data-action="close-modal" aria-label="미리보기 닫기">' + ICO.close + '</button>' +
           '<div class="pv-title"><b>' + esc(p.name) + ' · ' + label + '</b>' + tag + '</div>' +
-          '<div class="pv-tools">' +
-            '<div class="seg seg-sm" role="group" aria-label="미리보기 폭">' +
-              '<button type="button" data-action="pv-size" data-size="phone" class="' + (phoneOn ? 'on' : '') + '">폰 폭</button>' +
-              '<button type="button" data-action="pv-size" data-size="wide" class="' + (!phoneOn ? 'on' : '') + '">전체 폭</button>' +
-            '</div>' +
-            '<button type="button" class="btn sm primary" data-action="pv-save">' + ICO.download + 'HTML 파일 저장</button>' +
-          '</div>' +
         '</div>' +
         '<div class="pv-stage">' +
-          '<div class="pv-frame ' + (phoneOn ? 'phone' : 'wide') + '" id="pvFrame">' +
+          '<div class="pv-frame" id="pvFrame">' +
             '<iframe id="pvIframe" title="홈페이지 미리보기"></iframe>' +
           '</div>' +
         '</div>' +
@@ -2932,7 +2935,7 @@
   function downloadPartner(agency){
     return api('GET', 'api/agencies/' + agency.id + '/preview').then(function(p){
       saveHtml(p.html, p.filename);
-      toast((p.status === 'paused' ? '중지 안내 HTML' : '영업 홈페이지 HTML') + ' 파일을 저장했습니다.');
+      toast((p.status === 'paused' ? '중지 안내 HTML' : '내 홈페이지 HTML') + ' 파일을 저장했습니다.');
     }).catch(function(e){ toast(e.message || 'HTML을 저장하지 못했습니다.'); });
   }
 
@@ -2941,7 +2944,7 @@
     state.busy = true;
     return api('PATCH', 'api/agencies/' + a.id, { status: next }).then(function(){
       if (next === 'paused') {
-        toast(a.name + '을 운영 정지했습니다. 영업 홈페이지와 소속 가맹점 ' + a.store_count + '곳도 함께 중지됩니다.');
+        toast(a.name + '을 운영 정지했습니다. 내 홈페이지와 소속 가맹점 ' + a.store_count + '곳도 함께 중지됩니다.');
       } else {
         toast(a.name + ' 운영을 재개했습니다.');
       }
@@ -2955,10 +2958,10 @@
     if (!a || state.busy) return Promise.resolve();
     var next = a.status === 'active' ? 'paused' : 'active';
     if (next === 'paused') {
-      openConfirm({ title: '파트너 운영 정지', message: a.name + '을(를) 운영 정지할까요?\n영업 홈페이지와 소속 가맹점 ' + a.store_count + '곳도 함께 중지됩니다.', confirmText: '운영 정지', danger: true,
+      openConfirm({ title: '파트너 운영 정지', message: a.name + '을(를) 운영 정지할까요?\n내 홈페이지와 소속 가맹점 ' + a.store_count + '곳도 함께 중지됩니다.', confirmText: '운영 정지', danger: true,
         onConfirm: function(){ doToggleAgency(a, next); } });
     } else {
-      openConfirm({ title: '파트너 운영 재개', message: a.name + ' 운영을 다시 재개할까요?\n영업 홈페이지와 소속 가맹점 홈페이지가 다시 열립니다.', confirmText: '운영 재개',
+      openConfirm({ title: '파트너 운영 재개', message: a.name + ' 운영을 다시 재개할까요?\n내 홈페이지와 소속 가맹점 홈페이지가 다시 열립니다.', confirmText: '운영 재개',
         onConfirm: function(){ doToggleAgency(a, next); } });
     }
     return Promise.resolve();
@@ -3259,21 +3262,57 @@
 
     if (state.owner.authed) unlockAudio();
 
-    if (action === 'set-role') {
-      var role = el.getAttribute('data-role');
-      state.role = (role === 'partner' || role === 'store') ? role : 'hq';
-      if (state.role === 'store') {
-        var st = currentStore();
-        if (st && isOwnerAuthed(st.id) && st.effective_status === 'active' && !state.owner.detail) {
-          state.owner.authed = true;
-          loadOwnerDetail(st.id);
-        }
+    if (action === 'toggle-pw') {
+      var tgt = $(el.getAttribute('data-target') || '');
+      if (tgt) {
+        var showing = tgt.type === 'text';
+        tgt.type = showing ? 'password' : 'text';
+        el.classList.toggle('on', !showing);
+        el.setAttribute('aria-pressed', showing ? 'false' : 'true');
+        el.setAttribute('aria-label', showing ? '비밀번호 보기' : '비밀번호 숨기기');
+        el.innerHTML = showing ? ICO.eye : ICO.eyeOff;
       }
+    } else if (action === 'hq-logout') {
+      setHqAuthed(false);
+      render();
+      toast('본사 화면에서 로그아웃했습니다.');
+    } else if (action === 'partner-logout') {
+      if (state.agencyId) setPartnerAuthed(state.agencyId, false);
+      state.agencyId = null;
+      state.partnerPreviewId = null;
       saveSession();
       render();
-      if (state.role === 'store' && state.owner.authed) startOwner(state.storeId);
-      else { stopPolling(); stopRing(); }
-      window.scrollTo(0, 0);
+      toast('파트너 화면에서 로그아웃했습니다.');
+    } else if (action === 'owner-logout') {
+      var loStore = currentStore();
+      if (loStore) setOwnerAuthed(loStore.id, false);
+      resetOwnerState();
+      stopPolling(); stopRing();
+      if (state.modal) closeModal();
+      render();
+      toast('사장님 화면에서 로그아웃했습니다.');
+    } else if (action === 'copy-partner-link') {
+      var cpAg = currentAgency();
+      if (cpAg) copyTextToClipboard(partnerUrl(cpAg.id), '링크를 복사했습니다.');
+    } else if (action === 'copy-link') {
+      var cpText = el.getAttribute('data-url') || '';
+      if (cpText) copyTextToClipboard(cpText, '링크를 복사했습니다.');
+    } else if (action === 'request-rider') {
+      requestRider(id);
+    } else if (action === 'owner-qr') {
+      openOwnerModal('qr');
+    } else if (action === 'owner-home') {
+      var ohs = currentStore();
+      if (ohs) window.open(guestUrl(ohs.id), '_blank', 'noopener');
+    } else if (action === 'owner-settings') {
+      openOwnerModal('settings');
+    } else if (action === 'save-push-memo') {
+      var pmInp = $('pushMemoInput');
+      var pmErr = $('pushMemoErr');
+      if (pmErr) { pmErr.hidden = true; pmErr.textContent = ''; }
+      if (pmInp) {
+        saveStorePatch({ push_memo: String(pmInp.value || '').trim() }, '배달 완료 고객 알림 문구를 저장했습니다. 기사가 수행완료하면 손님에게 이 문구가 전달됩니다.', 'pushMemoErr');
+      }
     } else if (action === 'hq-tab') {
       var tabName = el.getAttribute('data-tab');
       state.hqTab = tabName === 'stores' ? 'stores' : (tabName === 'settle' ? 'settle' : 'partners');
@@ -3340,7 +3379,6 @@
       if (ds) downloadStore(ds);
     } else if (action === 'open-owner') {
       state.storeId = id;
-      state.owner.authed = false;
       state.owner.detail = null;
       saveSession();
       state.role = 'store';
@@ -3385,7 +3423,7 @@
       if (state.modal && state.modal.type === 'agency') updateAgencyModalThemeDom(nextThemeId(state.modal.theme));
     } else if (action === 'form-remove-agency-cover') {
       if (state.modal && state.modal.type === 'agency') {
-        openConfirm({ title: '대표 사진 삭제', message: '선택한 대표 사진을 삭제할까요?\n저장하면 선택한 배경 테마가 적용됩니다.', confirmText: '사진 삭제', danger: true,
+        openConfirm({ title: '대표 사진 삭제', message: '선택한 대표 사진을 삭제할까요?\n저장하면 선택한 배경 이미지가 적용됩니다.', confirmText: '사진 삭제', danger: true,
           onConfirm: function(){
             if (!state.modal || state.modal.type !== 'agency') return;
             state.modal.cover = '';
@@ -3407,21 +3445,16 @@
       var agc = currentAgency();
       if (agc){
         var nid = nextThemeId(agc.theme || 'blue');
-        patchAgencyDecor(agc.id, { theme: nid }, '배경 테마를 “' + themeInfo(nid).label + '”(으)로 바꿨습니다. 영업 홈페이지에 바로 반영됩니다.');
-      }
-    } else if (action === 'pick-partner-theme') {
-      var agt = currentAgency();
-      var tid = el.getAttribute('data-theme') || 'blue';
-      if (agt && (agt.theme || 'blue') !== tid){
-        patchAgencyDecor(agt.id, { theme: tid }, '배경 테마를 “' + themeInfo(tid).label + '”(으)로 바꿨습니다. 영업 홈페이지에 바로 반영됩니다.');
+        patchAgencyDecor(agc.id, { theme: nid }, '배경을 “' + themeInfo(nid).label + '”으로 바꿨습니다. 배경 이미지와 문구가 함께 바뀝니다.');
+        updatePartnerThemeLabel(nid);
       }
     } else if (action === 'remove-partner-cover') {
       var agrc = currentAgency();
-      if (agrc) openConfirm({ title: '대표 사진 삭제', message: '영업 홈페이지 대표 사진을 삭제할까요?\n삭제하면 선택한 배경 테마가 적용됩니다.', confirmText: '사진 삭제', danger: true,
-        onConfirm: function(){ patchAgencyDecor(agrc.id, { cover_image: '' }, '대표 사진을 삭제했습니다. 선택한 배경 테마가 적용됩니다.'); } });
+      if (agrc) openConfirm({ title: '대표 사진 삭제', message: '내 홈페이지 대표 사진을 삭제할까요?\n삭제하면 선택한 배경 이미지가 적용됩니다.', confirmText: '사진 삭제', danger: true,
+        onConfirm: function(){ patchAgencyDecor(agrc.id, { cover_image: '' }, '대표 사진을 삭제했습니다. 배경 이미지가 적용됩니다.'); } });
     } else if (action === 'remove-partner-logo') {
       var agrl = currentAgency();
-      if (agrl) openConfirm({ title: '로고 삭제', message: '영업 홈페이지 로고 이미지를 삭제할까요?\n삭제하면 파트너 이름만 표시됩니다.', confirmText: '로고 삭제', danger: true,
+      if (agrl) openConfirm({ title: '로고 삭제', message: '내 홈페이지 로고 이미지를 삭제할까요?\n삭제하면 파트너 이름만 표시됩니다.', confirmText: '로고 삭제', danger: true,
         onConfirm: function(){ patchAgencyDecor(agrl.id, { logo_image: '' }, '로고 이미지를 삭제했습니다.'); } });
     } else if (action === 'form-extend-expiry') {
       var pEl = $('st-purchased'), eEl = $('st-expires');
@@ -3488,7 +3521,7 @@
     } else if (action === 'pv-save') {
       if (state.preview) {
         saveHtml(state.preview.html, state.preview.filename);
-        toast((state.preview.kind === 'partner' ? '영업 홈페이지 HTML' : '홈페이지 HTML') + ' 파일을 저장했습니다.');
+        toast((state.preview.kind === 'partner' ? '내 홈페이지 HTML' : '홈페이지 HTML') + ' 파일을 저장했습니다.');
       }
     } else if (action === 'owner-login') {
       ownerLogin();
@@ -3501,6 +3534,7 @@
       var sb = $('soundBtn'); if (sb) sb.textContent = state.owner.sound ? '소리 켜짐' : '소리 꺼짐';
       if (state.owner.sound) { unlockAudio(); playDingDong(); toast('띵동! 알림 소리를 켰습니다.'); }
       else toast('알림 소리를 껐습니다.');
+      try { localStorage.setItem('bw_sound', state.owner.sound ? '1' : '0'); } catch (e) {}
     } else if (action === 'qr-download') {
       downloadQR();
     } else if (action === 'add-menu') {
@@ -3610,10 +3644,17 @@
       var fd = new FormData(form);
 
       if (form.id === 'agencyForm') {
+        var agLoginId = String(fd.get('login_id') || '').trim();
+        var agPw = String(fd.get('password') || '').trim();
+        var isEditA = !!(state.modal && state.modal.id);
+        if (!agLoginId) { showErr('파트너 아이디를 입력해 주세요.'); var fl1 = form.querySelector('#ag-loginId'); if (fl1) fl1.focus(); return; }
+        if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{2,19}$/.test(agLoginId)) { showErr('파트너 아이디는 영문·숫자 3~20자로 입력해 주세요. (예: seosan1)'); return; }
+        if (!isEditA && !agPw) { showErr('파트너 비밀번호를 입력해 주세요.'); var fp1 = form.querySelector('#ag-password'); if (fp1) fp1.focus(); return; }
+        if (agPw && (agPw.length < 4 || agPw.length > 20 || /\s/.test(agPw))) { showErr('파트너 비밀번호는 공백 없이 4~20자로 입력해 주세요.'); return; }
         var agName = String(fd.get('name') || '').trim();
         if (!agName) { showErr('파트너 이름을 입력해 주세요.'); var f1 = form.querySelector('#ag-name'); if (f1) f1.focus(); return; }
-        var isEditA = !!(state.modal && state.modal.id);
         var payloadA = {
+          login_id: agLoginId.toLowerCase(),
           name: agName,
           region: String(fd.get('region') || '').trim(),
           manager: String(fd.get('manager') || '').trim(),
@@ -3623,11 +3664,12 @@
           logo_image: (state.modal && state.modal.logo) || '',
           theme: (state.modal && state.modal.theme) || 'blue'
         };
+        if (agPw) payloadA.password = agPw;
         var btnA = form.querySelector('#submitBtn');
         state.busy = true; if (btnA) btnA.disabled = true;
         api(isEditA ? 'PATCH' : 'POST', isEditA ? ('api/agencies/' + state.modal.id) : 'api/agencies', payloadA).then(function(res){
           closeModal();
-          toast(isEditA ? '파트너 정보를 저장하고 영업 홈페이지를 다시 만들었습니다.' : '파트너를 생성했습니다. 영업 홈페이지도 자동으로 만들어졌습니다.');
+          toast(isEditA ? '파트너 정보를 저장하고 내 홈페이지를 다시 만들었습니다.' : '파트너를 생성했습니다. 내 홈페이지도 자동으로 만들어졌습니다.');
           return refresh().then(function(){
             if (!isEditA && res && res.credentials && res.agency) {
               var newAg = res.agency;
@@ -3647,10 +3689,17 @@
       }
 
       if (form.id === 'storeForm') {
+        var stOwnerId = String(fd.get('owner_id') || '').trim();
+        var stPw = String(fd.get('password') || '').trim();
+        var isEditS = !!(state.modal && state.modal.id);
+        if (!stOwnerId) { showErr('사장님 아이디를 입력해 주세요.'); var fo1 = form.querySelector('#st-ownerId'); if (fo1) fo1.focus(); return; }
+        if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{2,19}$/.test(stOwnerId)) { showErr('사장님 아이디는 영문·숫자 3~20자로 입력해 주세요. (예: cheongdam1)'); return; }
+        if (!isEditS && !stPw) { showErr('사장님 비밀번호를 입력해 주세요.'); var fp2 = form.querySelector('#st-ownerPin'); if (fp2) fp2.focus(); return; }
+        if (stPw && (stPw.length < 4 || stPw.length > 20 || /\s/.test(stPw))) { showErr('사장님 비밀번호는 공백 없이 4~20자로 입력해 주세요.'); return; }
         var stName = String(fd.get('name') || '').trim();
         if (!stName) { showErr('가맹점 이름을 입력해 주세요.'); var f2 = form.querySelector('#st-name'); if (f2) f2.focus(); return; }
-        var isEditS = !!(state.modal && state.modal.id);
         var payloadS = {
+          owner_id: stOwnerId.toLowerCase(),
           name: stName,
           template: String(fd.get('template') || ''),
           industry: String(fd.get('industry') || '').trim(),
@@ -3671,13 +3720,14 @@
           price_note: String(fd.get('price_note') || '').trim(),
           cover_image: state.modal && state.modal.cover !== undefined ? state.modal.cover : ''
         };
+        if (stPw) payloadS.owner_pin = stPw;
         if (state.role === 'partner') payloadS.actor_agency_id = state.agencyId;
         else { var av = String(fd.get('agency_id') || ''); payloadS.agency_id = av ? Number(av) : null; }
         var btnS = form.querySelector('#submitBtn');
         state.busy = true; if (btnS) btnS.disabled = true;
         api(isEditS ? 'PATCH' : 'POST', isEditS ? ('api/stores/' + state.modal.id) : 'api/stores', payloadS).then(function(res){
           closeModal();
-          toast(isEditS ? '가맹점을 저장하고 홈페이지를 다시 만들었습니다. 홈페이지를 바로 엽니다.' : '가맹점을 생성했습니다. 방금 만든 홈페이지를 바로 엽니다.');
+          toast(isEditS ? '가맹점을 저장하고 홈페이지를 다시 만들었습니다.' : '가맹점을 생성했습니다.');
           return refresh().then(function(){
             if (!isEditS && res && res.credentials && res.store) {
               var newSt = res.store;
@@ -3751,27 +3801,6 @@
     }
   });
 
-  $('agencySelect').addEventListener('change', function(e){
-    var v = Number(e.target.value);
-    state.agencyId = v || null;
-    saveSession();
-    render();
-  });
-  $('storeSelect').addEventListener('change', function(e){
-    var v = Number(e.target.value);
-    if (state.storeId === v) return;
-    resetOwnerState();
-    state.storeId = v || null;
-    var s = currentStore();
-    if (s && isOwnerAuthed(s.id) && s.effective_status === 'active') {
-      state.owner.authed = true;
-      loadOwnerDetail(s.id);
-    }
-    saveSession();
-    render();
-    if (state.role === 'store' && state.owner.authed) startOwner(state.storeId);
-  });
-
   // ------------------------------------------------------------------ preview iframe config (for srcdoc guest page)
   window.addEventListener('message', function(ev){
     var d = ev.data || {};
@@ -3797,15 +3826,16 @@
   }
 
   function boot(){
-    $('brandMark').innerHTML = ICO.brand;
     try {
-      var savedRole = sessionStorage.getItem('op_role');
+      var snd = localStorage.getItem('bw_sound');
+      if (snd === '0') state.owner.sound = false;
+      var savedRole = localStorage.getItem('op_role');
       if (savedRole === 'hq' || savedRole === 'partner' || savedRole === 'store') state.role = savedRole;
-      var savedTab = sessionStorage.getItem('op_hqtab');
+      var savedTab = localStorage.getItem('op_hqtab');
       if (savedTab === 'partners' || savedTab === 'stores' || savedTab === 'settle') state.hqTab = savedTab;
-      var savedAgency = Number(sessionStorage.getItem('op_agency'));
+      var savedAgency = Number(localStorage.getItem('op_agency'));
       if (savedAgency) state.agencyId = savedAgency;
-      var savedStore = Number(sessionStorage.getItem('op_store'));
+      var savedStore = Number(localStorage.getItem('op_store'));
       if (savedStore) state.storeId = savedStore;
       state.hqAuthed = isHqAuthed();
     } catch (e) {}

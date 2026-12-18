@@ -116,6 +116,7 @@
         base_radius_km: DEFAULT_DELIVERY.base_km, extra_unit_m: DEFAULT_DELIVERY.extra_unit_m,
         extra_fee: DEFAULT_DELIVERY.extra_fee, max_radius_km: DEFAULT_DELIVERY.max_km,
         reserve_slots: DEFAULT_SLOTS, callout_fee: DEFAULT_CALLOUT, callout_area: '',
+        push_memo: '',
         custom_domain: '', billing_memo: '', biz_owner: '', biz_number: '',
         owner_id: '', owner_pin: '1234', purchased_at: purchased, expires_at: addYear(purchased),
         company: '', created_at: now, updated_at: now
@@ -241,6 +242,12 @@
       }
     ];
 
+    for (var oi = 0; oi < orders.length; oi++) {
+      orders[oi].dispatch_status = orders[oi].status === 'completed' ? 'done' : '';
+      orders[oi].rider_key = ''; orders[oi].rider_name = '';
+      orders[oi].dispatch_requested_at = ''; orders[oi].assigned_at = '';
+      orders[oi].picked_at = ''; orders[oi].delivered_at = ''; orders[oi].push_memo = '';
+    }
     return {
       agencies: agencies, stores: stores, orders: orders,
       settings: { hq_pin: '0000' },
@@ -266,6 +273,17 @@
   var resetReq = /[?&]reset=1/.test(location.search || '');
   DB = (!resetReq && loadDb()) || seed();
 
+  function validLoginId(v) { return /^[a-z0-9][a-z0-9_.-]{2,19}$/.test(str(v).toLowerCase()); }
+  function validPassword(v) { return /^[^\s]{4,20}$/.test(str(v)); }
+  function loginIdTaken(field, id, exclude) {
+    var lid = str(id).toLowerCase(), i;
+    var list = field === 'login_id' ? DB.agencies : DB.stores;
+    for (i = 0; i < list.length; i++) {
+      if (exclude && list[i].id === exclude) continue;
+      if (String(list[i][field] || '').toLowerCase() === lid) return true;
+    }
+    return false;
+  }
   /* ------------------------------------------------ 아이디·비밀번호 발급 도우미 */
   function randInt(n) { return Math.floor(Math.random() * n); }
   function genPassword() {
@@ -321,7 +339,25 @@
       }
     }
   }
+  function migrateNewFields() {
+    var i;
+    for (i = 0; i < DB.stores.length; i++) {
+      if (DB.stores[i].push_memo === undefined) DB.stores[i].push_memo = '';
+    }
+    for (i = 0; i < DB.orders.length; i++) {
+      var o = DB.orders[i];
+      if (o.dispatch_status === undefined) o.dispatch_status = '';
+      if (o.rider_key === undefined) o.rider_key = '';
+      if (o.rider_name === undefined) o.rider_name = '';
+      if (o.dispatch_requested_at === undefined) o.dispatch_requested_at = '';
+      if (o.assigned_at === undefined) o.assigned_at = '';
+      if (o.picked_at === undefined) o.picked_at = '';
+      if (o.delivered_at === undefined) o.delivered_at = '';
+      if (o.push_memo === undefined) o.push_memo = '';
+    }
+  }
   migrateDb();
+  migrateNewFields();
   saveDb();
 
   /* ----------------------------------------------------------- serializers */
@@ -396,6 +432,7 @@
     pub.reserve_slots = parseSlots(s.reserve_slots);
     pub.callout_fee = s.callout_fee || '';
     pub.callout_area = s.callout_area || '';
+    pub.push_memo = s.push_memo || '';
     return pub;
   }
   function orderPublic(o) { return clone(o); }
@@ -565,13 +602,22 @@
       if (ca.length > 60) return '가능 지역은 60자 이내로 입력해 주세요.';
       self.callout_area = ca;
     }
+    if ('push_memo' in body) {
+      var pm = str(body.push_memo);
+      if (pm.length > 200) return '배달 완료 고객 알림 문구는 200자 이내로 입력해 주세요.';
+      self.push_memo = pm;
+    }
     return '';
   }
 
   function route(method, path, body) {
     body = body || {};
     var m;
+    /* 다른 탭(상점·기사·손님)에서 바꾼 내용을 localStorage 에서 다시 읽어 온다 */
+    var freshDb = loadDb();
+    if (freshDb) DB = freshDb;
 
+    if (path === 'api/alive' && method === 'GET') return ok({ ok: true, alive: true, app: 'baroweb', time: nowStr(), stores: DB.stores.length, orders_today: DB.orders.filter(function (o) { return String(o.created_at).slice(0, 10) === todayIso(); }).length });
     if (path === 'api/load' && method === 'GET') return ok(loadPayload());
     if (path === 'api/settlement' && method === 'GET') return ok(settlementPayload());
     if (path === 'api/security' && method === 'GET') {
@@ -583,7 +629,7 @@
     }
     if (path === 'api/hq/pin' && method === 'POST') {
       var np = str(body.new_pin);
-      if (!/^\d{4,6}$/.test(np)) return fail('새 본사 비밀번호는 4~6자리 숫자로 입력해 주세요.', 400);
+      if (!/^\d{4,6}$/.test(np) && !validPassword(np)) return fail('새 본사 비밀번호는 공백 없이 4~20자로 입력해 주세요.', 400);
       if (str(body.current_pin) !== (DB.settings.hq_pin || '0000')) {
         return { status: 200, data: { ok: false, wrong_pin: true, message: '현재 본사 비밀번호가 맞지 않습니다.' } };
       }
@@ -603,8 +649,13 @@
       var errA = storeAgencyDecor(body, decor);
       if (errA) return fail(errA, 400);
       var now = nowStr();
-      var loginId = genLoginId('pt', 'login_id');
-      var agPass = genPassword();
+      var loginId = str(body.login_id || body.loginId).toLowerCase();
+      var agPass = str(body.password || body.partner_pin);
+      if (!loginId) return fail('파트너 아이디를 입력해 주세요.', 400);
+      if (!validLoginId(loginId)) return fail('파트너 아이디는 영문 소문자·숫자 3~20자로 입력해 주세요.', 400);
+      if (loginIdTaken('login_id', loginId)) return fail('이미 사용 중인 파트너 아이디입니다.', 409);
+      if (!agPass) return fail('파트너 비밀번호를 입력해 주세요.', 400);
+      if (!validPassword(agPass)) return fail('파트너 비밀번호는 공백 없이 4~20자로 입력해 주세요.', 400);
       var ag = {
         id: ++DB.seq.agency, name: name, region: str(body.region), manager: str(body.manager),
         phone: str(body.phone), memo: str(body.memo),
@@ -661,9 +712,20 @@
         if (stv !== target.status) statusChanged = true;
         upd.status = stv;
       }
+      if ('login_id' in body) {
+        var nlid = str(body.login_id).toLowerCase();
+        if (!validLoginId(nlid)) return fail('파트너 아이디는 영문 소문자·숫자 3~20자로 입력해 주세요.', 400);
+        if (loginIdTaken('login_id', nlid, target.id)) return fail('이미 사용 중인 파트너 아이디입니다.', 409);
+        upd.login_id = nlid;
+      }
+      if ('password' in body && str(body.password)) {
+        var pwDirect = str(body.password);
+        if (!validPassword(pwDirect)) return fail('파트너 비밀번호는 공백 없이 4~20자로 입력해 주세요.', 400);
+        upd.partner_pin = pwDirect;
+      }
       if ('partner_pin' in body) {
         var npin = str(body.partner_pin);
-        if (!/^\d{4,6}$/.test(npin)) return fail('파트너 비밀번호는 4~6자리 숫자로 입력해 주세요.', 400);
+        if (!/^\d{4,6}$/.test(npin) && !validPassword(npin)) return fail('파트너 비밀번호는 4~20자로 입력해 주세요.', 400);
         if (str(body.current_pin) === '' || str(body.current_pin) !== str(target.partner_pin)) {
           return { status: 200, data: { ok: false, wrong_pin: true, message: '현재 파트너 비밀번호가 맞지 않습니다.' } };
         }
@@ -802,12 +864,12 @@
         if (olid && String(DB.stores[oli].owner_id || '').toLowerCase() === olid) { so = DB.stores[oli]; break; }
       }
       if (!so || !olpw || olpw !== str(so.owner_pin)) {
-        return { status: 200, data: { ok: false, wrong_pin: true, message: '점주 아이디 또는 비밀번호가 맞지 않습니다.' } };
+        return { status: 200, data: { ok: false, wrong_pin: true, message: '사장님 아이디 또는 비밀번호가 맞지 않습니다.' } };
       }
       var ago = so.agency_id ? findAgency(so.agency_id) : null;
       var effo = effective(so, ago);
       if (effo[0] === 'paused') {
-        return fail('운영이 일시 중지된 가맹점은 점주 화면에 들어갈 수 없습니다.', 409, { paused: true, paused_by: effo[1] });
+        return fail('운영이 일시 중지된 가맹점은 사장님 화면에 들어갈 수 없습니다.', 409, { paused: true, paused_by: effo[1] });
       }
       return ok({ ok: true, store: storeDetail(so) });
     }
@@ -839,11 +901,82 @@
       var oo = null;
       for (var oi = 0; oi < DB.orders.length; oi++) if (DB.orders[oi].id === Number(m[1])) oo = DB.orders[oi];
       if (!oo) return fail('주문을 찾을 수 없습니다.', 404);
+      var pmemo = oo.push_memo || '';
+      if (oo.status === 'completed') {
+        var pst = findStore(oo.store_id);
+        pmemo = pmemo || ((pst && pst.push_memo) || '');
+      }
       return ok({
         ok: true, id: oo.id, order_no: oo.order_no, status: oo.status,
         cancel_reason: oo.cancel_reason || '', order_type: oo.order_type,
+        dispatch_status: oo.dispatch_status || '',
+        rider_name: (oo.status === 'confirmed' || oo.status === 'completed') ? (oo.rider_name || '') : '',
+        push_memo: oo.status === 'completed' ? pmemo : '',
+        completed_at: oo.completed_at || '',
         updated_at: oo.cancelled_at || oo.completed_at || oo.confirmed_at || oo.created_at
       });
+    }
+
+    if (path === 'api/rider/calls' && method === 'GET') {
+      var calls = [];
+      for (var rc = 0; rc < DB.orders.length; rc++) {
+        var ro = DB.orders[rc];
+        if (['waiting', 'assigned', 'picked_up'].indexOf(ro.dispatch_status || '') < 0) continue;
+        var rst = findStore(ro.store_id);
+        var rc2 = clone(ro);
+        rc2.store_name = rst ? rst.name : '';
+        rc2.store_phone = rst ? (rst.phone || '') : '';
+        rc2.store_address = rst ? (rst.address || rst.region || '') : '';
+        calls.push(rc2);
+      }
+      calls.sort(function (a, b) { return b.id - a.id; });
+      return ok({ ok: true, calls: calls });
+    }
+
+    if ((m = /^api\/orders\/(\d+)\/dispatch$/.exec(path)) && method === 'POST') {
+      var dord = null;
+      for (var di2 = 0; di2 < DB.orders.length; di2++) if (DB.orders[di2].id === Number(m[1])) dord = DB.orders[di2];
+      if (!dord) return fail('주문을 찾을 수 없습니다.', 404);
+      var action = str(body.action).toLowerCase();
+      var rkey = str(body.rider_key).slice(0, 80);
+      var rname = str(body.rider_name).slice(0, 40) || '기사';
+      var dnow = nowStr();
+      var ds = dord.dispatch_status || '';
+      if (action === 'request') {
+        if (dord.status === 'completed' || dord.status === 'cancelled') return fail('이미 끝난 주문은 배송요청할 수 없습니다.', 409);
+        if ((dord.order_type !== 'cash' && dord.order_type !== 'card') || (dord.delivery_mode || 'delivery') === 'pickup') {
+          return fail('배달 주문만 배송요청할 수 있습니다.', 400);
+        }
+        if (ds === 'assigned' || ds === 'picked_up') return fail('이미 배차된 주문입니다.', 409);
+        if (ds !== 'waiting') {
+          dord.dispatch_status = 'waiting';
+          dord.dispatch_requested_at = dnow;
+          dord.confirmed_at = dord.confirmed_at || dnow;
+        }
+      } else if (action === 'accept') {
+        if (!rkey) return fail('기사 정보를 확인할 수 없습니다.', 400);
+        if (ds !== 'waiting') {
+          return fail(ds === 'assigned' || ds === 'picked_up' ? '이미 다른 기사가 배차받은 주문입니다.' : '대기 중인 배송요청이 아닙니다.', 409);
+        }
+        dord.dispatch_status = 'assigned'; dord.rider_key = rkey; dord.rider_name = rname; dord.assigned_at = dnow;
+      } else if (action === 'pickup') {
+        if (ds !== 'assigned' || (dord.rider_key || '') !== rkey) return fail('본인 배차 건만 픽업 처리할 수 있습니다.', 409);
+        dord.dispatch_status = 'picked_up'; dord.picked_at = dnow;
+      } else if (action === 'complete') {
+        if ((ds !== 'assigned' && ds !== 'picked_up') || (dord.rider_key || '') !== rkey) return fail('본인 배차 건만 수행완료할 수 있습니다.', 409);
+        var dst = findStore(dord.store_id);
+        dord.dispatch_status = 'done'; dord.delivered_at = dnow;
+        dord.status = 'completed'; dord.confirmed_at = dord.confirmed_at || dnow; dord.completed_at = dnow;
+        dord.cancelled_at = ''; dord.cancel_reason = '';
+        dord.push_memo = (dst && dst.push_memo) || '';
+      } else if (action === 'release') {
+        if ((ds !== 'assigned' && ds !== 'picked_up') || (dord.rider_key || '') !== rkey) return fail('본인 배차 건만 배차 취소할 수 있습니다.', 409);
+        dord.dispatch_status = 'waiting'; dord.rider_key = ''; dord.rider_name = ''; dord.assigned_at = ''; dord.picked_at = '';
+      } else {
+        return fail('알 수 없는 배차 요청입니다.', 400);
+      }
+      saveDb();
+      return ok({ ok: true, order: orderPublic(dord), summary: todaySummary(dord.store_id) });
     }
 
     return fail('시연판에서 지원하지 않는 요청입니다: ' + method + ' ' + path, 501);
@@ -904,8 +1037,13 @@
     if (status !== 'active' && status !== 'paused') return fail('운영 상태는 active 또는 paused 여야 합니다.', 400);
 
     var menu = (Array.isArray(body.menu) && body.menu.length) ? normMenu(body.menu) : normMenu((DATA.menus && DATA.menus[template]) || []);
-    var ownerId = genLoginId('st', 'owner_id');
-    var ownerPass = genPassword();
+    var ownerId = str(body.owner_id || body.ownerId || body.login_id).toLowerCase();
+    var ownerPass = str(body.password || body.owner_pin);
+    if (!ownerId) return fail('사장님 아이디를 입력해 주세요.', 400);
+    if (!validLoginId(ownerId)) return fail('사장님 아이디는 영문 소문자·숫자 3~20자로 입력해 주세요.', 400);
+    if (loginIdTaken('owner_id', ownerId)) return fail('이미 사용 중인 사장님 아이디입니다.', 409);
+    if (!ownerPass) return fail('사장님 비밀번호를 입력해 주세요.', 400);
+    if (!validPassword(ownerPass)) return fail('사장님 비밀번호는 공백 없이 4~20자로 입력해 주세요.', 400);
     var purchased = str(body.purchased_at) || todayIso();
     if (!validDate(purchased)) return fail('구매(개통)일은 YYYY-MM-DD 형식으로 입력해 주세요.', 400);
     var expires = str(body.expires_at) || addYear(purchased);
@@ -1022,9 +1160,15 @@
         upd[fk] = fv;
       }
     }
+    if ('owner_id' in body) {
+      var oid = str(body.owner_id).toLowerCase();
+      if (!validLoginId(oid)) return fail('사장님 아이디는 영문 소문자·숫자 3~20자로 입력해 주세요.', 400);
+      if (loginIdTaken('owner_id', oid, s.id)) return fail('이미 사용 중인 사장님 아이디입니다.', 409);
+      upd.owner_id = oid;
+    }
     if ('owner_pin' in body && str(body.owner_pin)) {
       var pin = str(body.owner_pin);
-      if (!/^\d{4,6}$/.test(pin)) return fail('점주 비밀번호는 4~6자리 숫자로 입력해 주세요.', 400);
+      if (!validPassword(pin)) return fail('사장님 비밀번호는 공백 없이 4~20자로 입력해 주세요.', 400);
       upd.owner_pin = pin;
     }
     if ('menu' in body) {
@@ -1092,7 +1236,7 @@
       items.push({ menu_id: m.id, name: m.name, price: m.price, qty: merged[key] });
       subtotal += m.price * merged[key];
     }
-    var name = str(body.customer_name).slice(0, 30);
+    var name = str(body.customer_name).slice(0, 30) || '손님';
     var phone = str(body.customer_phone).slice(0, 30);
     var address = str(body.address).slice(0, 120);
     var isTest = !!body.is_test;
@@ -1119,14 +1263,14 @@
       type = 'reserve';
       rDate = str(body.reserve_date);
       rTime = str(body.reserve_time);
-      if (!name || !phone) return fail('성함과 연락처를 입력해 주세요.', 400);
+      if (!phone) return fail('연락처를 입력해 주세요.', 400);
       if (!validDate(rDate)) return fail('예약 날짜를 선택해 주세요.', 400);
       if (rDate < todayIso()) return fail('지난 날짜는 예약할 수 없습니다.', 400);
       if (parseSlots(s.reserve_slots).indexOf(rTime) < 0) return fail('예약 가능한 시간대를 선택해 주세요.', 400);
       memo = str(body.memo).slice(0, 200);
     } else {
       type = 'callout';
-      if (!name || !phone) return fail('성함과 연락처를 입력해 주세요.', 400);
+      if (!phone) return fail('연락처를 입력해 주세요.', 400);
       memo = str(body.memo).slice(0, 200);
       if (!memo) return fail('증상이나 요청사항을 입력해 주세요.', 400);
       photo = str(body.photo).indexOf('data:image/') === 0 ? str(body.photo) : '';
@@ -1140,7 +1284,9 @@
       order_type: type, items: items, subtotal: subtotal, delivery_fee: fee, distance_km: dist,
       reserve_date: rDate, reserve_time: rTime, photo: photo, total: subtotal + fee, memo: memo,
       status: 'new', cancel_reason: '', is_test: isTest, created_at: nowStr(),
-      confirmed_at: '', completed_at: '', cancelled_at: ''
+      confirmed_at: '', completed_at: '', cancelled_at: '',
+      dispatch_status: '', rider_key: '', rider_name: '', dispatch_requested_at: '',
+      assigned_at: '', picked_at: '', delivered_at: '', push_memo: ''
     };
     DB.orders.push(order);
     saveDb();
@@ -1170,6 +1316,9 @@
     }
     o.status = status;
     o.cancel_reason = reason;
+    if (status === 'cancelled' || status === 'new') {
+      o.dispatch_status = ''; o.rider_key = ''; o.rider_name = ''; o.assigned_at = ''; o.picked_at = '';
+    }
     saveDb();
     return ok({ ok: true, order: orderPublic(o), summary: todaySummary(o.store_id) });
   }
@@ -1183,8 +1332,10 @@
 
   var PAGE_CSS = [
     ':root{--p:%%ACCENT%%;--bg:#fff;--sf:#f7f8fa;--ink:#15181d;--mu:#68707c;--ln:#e6e9ef;--so:#f1f4f9}',
-    '*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}',
-    'body{margin:0;background:var(--bg);color:var(--ink);font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:15px;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere}',
+    '*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}',
+    'html{overflow-x:hidden}',
+    'body{margin:0;background:var(--bg);color:var(--ink);font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:15px;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere;overflow-x:hidden;touch-action:pan-y;padding-bottom:70px}',
+    'input,textarea,select{-webkit-user-select:text;user-select:text}',
     '.wrap{width:100%;max-width:720px;margin:0 auto;padding:0 16px}',
     'a{color:inherit;text-decoration:none}button{font:inherit;color:inherit}',
     '.head{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--ln)}',
@@ -1228,7 +1379,13 @@
     '.tot b{color:var(--p);font-size:17px}',
     '.f{margin-top:12px}',
     '.f label{display:block;font-size:12.5px;font-weight:700;color:var(--mu);margin-bottom:5px}',
-    '.f input,.f select,.f textarea{width:100%;min-height:46px;padding:10px 12px;border-radius:11px;border:1.5px solid var(--ln);background:#fff;font:inherit;font-size:15px;color:var(--ink);outline:none}',
+    '.f input,.f select,.f textarea{width:100%;min-height:46px;padding:10px 12px;border-radius:11px;border:1.5px solid var(--ln);background:#fff;font:inherit;font-size:16px;color:var(--ink);outline:none}',
+    '.logo-img{width:34px;height:34px;border-radius:10px;object-fit:contain;background:#fff;border:1px solid var(--ln);display:block;flex:none}',
+    '.push-memo{margin-top:8px;padding:10px 12px;border-radius:11px;background:#fff;border:1px solid #bae6fd;color:#0c4a6e;font-size:13.5px;font-weight:800;line-height:1.55}',
+    '.push-memo b{display:block;font-size:11.5px;font-weight:800;color:#0369a1}',
+    '.mychip{position:fixed;right:12px;bottom:16px;z-index:40;min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid var(--ln);background:#fff;color:var(--ink);font:inherit;font-size:12.5px;font-weight:800;box-shadow:0 8px 22px rgba(0,0,0,.18)}',
+    '.mypanel{position:fixed;left:12px;right:12px;bottom:72px;z-index:45;background:#fff;border:1px solid var(--ln);border-radius:14px;padding:14px;box-shadow:0 10px 28px rgba(0,0,0,.22);font-size:13.5px;display:none}',
+    '.mypanel.show{display:block}.mypanel b{display:block;font-size:15px;font-weight:900;margin-bottom:4px}',
     '.f textarea{min-height:76px;resize:vertical}',
     '.f input:focus,.f select:focus,.f textarea:focus{border-color:var(--p)}',
     '.cta{width:100%;min-height:52px;margin-top:14px;border:0;border-radius:13px;background:var(--p);color:#fff;font-weight:900;font-size:15.5px;cursor:pointer}',
@@ -1238,6 +1395,27 @@
     '.foot{margin-top:22px;padding:18px 0 30px;border-top:1px solid var(--ln);font-size:11.5px;color:var(--mu);line-height:1.7}'
   ].join('\n');
 
+  var P_THEMES = {
+    blue: { label: '딥블루', accent: '#2563eb', bg: 'radial-gradient(700px 380px at 88% -10%,rgba(37,99,235,.55),transparent 62%),linear-gradient(160deg,#0b1220 0%,#132242 60%,#0b1220 100%)',
+      badge: '지역 사장님 전담 파트너', headline: '가게 홈페이지 하나로,<br>손님이 다시 찾아옵니다',
+      lead: '동네 가게를 위해 모바일 홈페이지 제작을 도와드립니다. 메뉴판·사진·매장 QR 주문판까지 한 번에 준비해 드립니다.' },
+    emerald: { label: '에메랄드', accent: '#059669', bg: 'radial-gradient(700px 380px at 88% -10%,rgba(16,185,129,.55),transparent 62%),linear-gradient(160deg,#04201c 0%,#0c4a3e 60%,#04201c 100%)',
+      badge: '우리 동네 단골을 만드는 홈페이지', headline: '동네 가게의 첫인상,<br>홈페이지에서 시작됩니다',
+      lead: '가게의 메뉴판·사진·매장 QR 주문까지 한 번에 준비해 드립니다. 오픈 후에도 직접 찾아가 도와드립니다.' },
+    rose: { label: '로즈코랄', accent: '#e11d48', bg: 'radial-gradient(700px 380px at 88% -10%,rgba(244,63,94,.5),transparent 62%),linear-gradient(160deg,#2a0a17 0%,#4c1028 60%,#2a0a17 100%)',
+      badge: '손님이 다시 찾아오는 우리 가게', headline: '손님이 다시 찾아오는<br>우리 가게 온라인 창구',
+      lead: '사장님의 가게를 돋보이는 모바일 홈페이지로 만들어 드립니다. 메뉴·사진·QR 주문을 한 화면에 담아 드립니다.' },
+    amber: { label: '웜앰버', accent: '#b45309', bg: 'radial-gradient(700px 380px at 88% -10%,rgba(245,158,11,.5),transparent 62%),linear-gradient(160deg,#2b1607 0%,#4a2410 60%,#2b1607 100%)',
+      badge: '작은 가게도 제대로 알리면 달라집니다', headline: '작은 가게도<br>제대로 알리면 달라집니다',
+      lead: '가게를 찾는 손님의 눈에 들도록 모바일 홈페이지와 매장 QR 주문판을 준비해 드립니다. 쓰는 법까지 직접 안내합니다.' },
+    charcoal: { label: '모던차콜', accent: '#475569', bg: 'radial-gradient(700px 380px at 88% -10%,rgba(148,163,184,.42),transparent 62%),linear-gradient(160deg,#0f1115 0%,#262b34 60%,#0f1115 100%)',
+      badge: '복잡한 건 빼고 꼭 필요한 것만', headline: '복잡한 건 빼고,<br>꼭 필요한 것만 담았습니다',
+      lead: '가게에 꼭 필요한 메뉴판·연락처·QR 주문만 간결하게 담아 모바일 홈페이지를 만들어 드립니다.' },
+    lavender: { label: '라벤더', accent: '#7c3aed', bg: 'radial-gradient(700px 380px at 88% -10%,rgba(139,92,246,.55),transparent 62%),linear-gradient(160deg,#1b1236 0%,#2e2060 60%,#1b1236 100%)',
+      badge: '손님은 온라인에서 먼저 찾습니다', headline: '오늘 문 열었어도<br>손님은 온라인에서 먼저 찾습니다',
+      lead: '가게가 먼저 검색되고 눈에 띄도록 모바일 홈페이지 제작과 QR 주문 세팅을 도와드립니다.' }
+  };
+
   function storePage(s) {
     var assetBase = './';
     try {
@@ -1245,7 +1423,7 @@
       if (window.frameElement && window.parent && window.parent !== window && window.parent.location) {
         p = window.parent.location.pathname || p;
       }
-      if (/\/(hq|partner|store|guest)\/$/.test(p)) assetBase = '../';
+      if (/\/(hq|partner|store|guest|rider)\/$/.test(p)) assetBase = '../';
     } catch (e) {}
     var tpl = TPL[s.template] || DATA.templates[0] || { accent: '#2563eb', biz_type: 'delivery' };
     var accent = tpl.accent || '#2563eb';
@@ -1255,15 +1433,14 @@
     var slots = parseSlots(s.reserve_slots);
     var html = [];
     html.push('<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">');
-    html.push('<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">');
+    html.push('<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">');
     html.push('<title>' + esc(s.name) + '</title>');
     html.push('<script src="' + assetBase + 'demo-data.js"><\/script>');
     html.push('<script src="' + assetBase + 'demo.js"><\/script>');
     html.push('<style>' + PAGE_CSS.replace('%%ACCENT%%', accent) + '</style></head><body>');
 
     html.push('<header class="head"><div class="wrap head-in">');
-    html.push('<div class="logo"><span class="logo-b">' + esc((s.name || '?').slice(0, 1)) + '</span>');
-    html.push('<span><span class="logo-n">' + esc(s.name) + '</span><span class="logo-s">' + esc(tpl.name || '') + '</span></span></div>');
+    html.push('<div class="logo">' + (s.logo_image ? '<img class="logo-img" src="' + esc(s.logo_image) + '" alt="">' : '') + '<span><span class="logo-n">' + esc(s.name) + '</span><span class="logo-s">' + esc(tpl.name || '') + '</span></span></div>');
     if (s.phone) html.push('<a class="hd-call" href="tel:' + esc(s.phone.replace(/[^0-9+]/g, '')) + '">' + P_ICON.phone + '전화</a>');
     html.push('</div></header>');
 
@@ -1295,29 +1472,33 @@
     html.push('<div id="cartBox" style="margin-top:8px"></div>');
     html.push('<div class="tot"><span>합계</span><b id="totalTxt">0원</b></div>');
     html.push('<div id="feeNote" class="hint" style="margin-top:6px"></div>');
-    html.push('<div class="f"><label for="c-name">성함 <b style="color:#c0392b">*</b></label><input id="c-name" type="text" maxlength="30" placeholder="예: 홍길동"></div>');
-    html.push('<div class="f"><label for="c-phone">연락처 <b style="color:#c0392b">*</b></label><input id="c-phone" type="tel" inputmode="tel" maxlength="30" placeholder="예: 010-0000-0000"></div>');
     if (biz === 'delivery') {
       html.push('<div class="f"><label for="c-mode">받으실 방법</label><select id="c-mode"><option value="delivery">배달</option><option value="pickup">포장(픽업)</option></select></div>');
+      html.push('<div class="f"><label for="c-phone">연락처 <b style="color:#c0392b">*</b></label><input id="c-phone" type="tel" inputmode="tel" maxlength="30" placeholder="예: 010-0000-0000" autocomplete="tel"></div>');
       html.push('<div class="f" id="addrWrap"><label for="c-addr">배달 주소</label><input id="c-addr" type="text" maxlength="120" placeholder="예: 서울 강남구 청담동 00-0 3층"></div>');
-      html.push('<div class="f"><label for="c-pay">결제 방법 (현장)</label><select id="c-pay"><option value="cash">현장 현금</option><option value="card">현장 카드</option></select></div>');
+      html.push('<div class="f" id="payWrap"><label for="c-pay">결제 방법 (현장)</label><select id="c-pay"><option value="cash">현장 현금</option><option value="card">현장 카드</option></select></div>');
+      html.push('<div class="f"><label for="c-memo">공동현관 비번·요청사항</label><textarea id="c-memo" maxlength="200" placeholder="예: 덜 맵게 해주세요 · 공동현관 #1234*"></textarea></div>');
     } else if (biz === 'reserve') {
+      html.push('<div class="f"><label for="c-phone">연락처 <b style="color:#c0392b">*</b></label><input id="c-phone" type="tel" inputmode="tel" maxlength="30" placeholder="예: 010-0000-0000" autocomplete="tel"></div>');
       html.push('<div class="f"><label for="c-date">희망 날짜</label><input id="c-date" type="date" value="' + todayIso() + '"></div>');
       html.push('<div class="f"><label for="c-time">희망 시간</label><select id="c-time">');
       for (var si = 0; si < slots.length; si++) html.push('<option value="' + esc(slots[si]) + '">' + esc(slots[si]) + '</option>');
       html.push('</select></div>');
+      html.push('<div class="f"><label for="c-memo">기타 요청사항</label><textarea id="c-memo" maxlength="200" placeholder="예: 처음 방문, 디자인 상담"></textarea></div>');
     } else {
+      html.push('<div class="f"><label for="c-phone">연락처 <b style="color:#c0392b">*</b></label><input id="c-phone" type="tel" inputmode="tel" maxlength="30" placeholder="예: 010-0000-0000" autocomplete="tel"></div>');
       html.push('<div class="f"><label for="c-addr">방문 주소</label><input id="c-addr" type="text" maxlength="120" placeholder="예: 성남시 분당구 00동 00-0"></div>');
+      html.push('<div class="f"><label for="c-memo">증상·요청사항 *</label><textarea id="c-memo" maxlength="200" placeholder="예: 싱크대 물이 안 내려가요. 3층입니다."></textarea></div>');
     }
-    var memoPh = biz === 'callout' ? '예: 싱크대 물이 안 내려가요. 3층입니다.'
-      : (biz === 'reserve' ? '예: 처음 방문, 디자인 상담' : '예: 덜 맵게 해주세요');
-    html.push('<div class="f"><label for="c-memo">' + (biz === 'callout' ? '증상·요청사항 *' : '요청사항') + '</label><textarea id="c-memo" maxlength="200" placeholder="' + memoPh + '"></textarea></div>');
     html.push('<button class="cta" id="submitBtn">' + (biz === 'reserve' ? '예약 접수' : (biz === 'callout' ? '출장 요청 접수' : '주문 접수')) + '</button>');
     html.push('<p class="err" id="err" hidden></p><div class="done" id="done" hidden></div>');
     html.push('</div></section>');
 
-    html.push('<footer class="foot">' + esc(s.name) + (s.biz_owner ? ' · 대표 ' + esc(s.biz_owner) : '') + (s.biz_number ? ' · 사업자등록번호 ' + esc(s.biz_number) : '') + (s.address ? '<br>' + esc(s.address) : '') + (s.phone ? ' · ' + esc(s.phone) : '') + '<br>결제는 매장 현장 결제만 가능합니다. · 바로웹으로 만든 가게 홈페이지</footer>');
+    // 푸터: 상점주 정보만 (시연용·안내 문구 없음)
+    html.push('<footer class="foot">' + esc(s.name) + (s.biz_owner ? ' · 대표 ' + esc(s.biz_owner) : '') + (s.biz_number ? ' · 사업자등록번호 ' + esc(s.biz_number) : '') + (s.address ? '<br>' + esc(s.address) : '') + (s.phone ? ' · ' + esc(s.phone) : '') + '</footer>');
     html.push('</div>');
+    html.push('<button type="button" class="mychip" id="myChip" hidden></button>');
+    html.push('<div class="mypanel" id="myPanel"></div>');
 
     var cfg = {
       id: s.id, biz: biz, name: s.name, menu: menu,
@@ -1336,47 +1517,63 @@
       '(function(){',
       'var C=' + cfgJson + ';var qty={};var $=function(i){return document.getElementById(i)};',
       'function won(n){return Number(n||0).toLocaleString("ko-KR")+"원"}',
-      'function feeFor(sub){var f=C.fee;if(C.freeMin>0&&sub>=C.freeMin)f=0;return f}',
+      'function esc(v){return String(v===null||v===undefined?"":v).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\\"":"&quot;"}[c]})}',
+      'var GKEY="bw_guest_info_"+C.id;function gRead(){try{return JSON.parse(localStorage.getItem(GKEY)||"null")||{}}catch(e){return {}}}',
+      'function gSave(o){try{var c=gRead();for(var k in o)if(o[k])c[k]=o[k];localStorage.setItem(GKEY,JSON.stringify(c))}catch(e){}}',
+      'var g=gRead();if(g.phone&&$("c-phone"))$("c-phone").value=g.phone;if(g.address&&$("c-addr"))$("c-addr").value=g.address;if(g.memo&&$("c-memo"))$("c-memo").value=g.memo;',
+      'function feeFor(sub){if(!(sub>0)||!(C.fee>0))return 0;var f=C.fee;if(C.freeMin>0&&sub>=C.freeMin)f=0;return f}',
       'function render(){var i,box="",sub=0,cnt=0;',
       ' for(i=0;i<C.menu.length;i++){var q=qty[i]||0;var a=$("act-"+i);if(!a)continue;',
       '  if(q>0){a.innerHTML="<button type=\\"button\\" class=\\"q-btn\\" data-dec=\\""+i+"\\">−</button><span class=\\"q-n\\">"+q+"</span><button type=\\"button\\" class=\\"q-btn\\" data-inc=\\""+i+"\\">+</button>";}',
       '  else{a.innerHTML="<button type=\\"button\\" class=\\"m-add\\" data-inc=\\""+i+"\\">담기</button>";}',
-      '  if(q>0){box+="<div class=\\"cart-line\\"><span>"+C.menu[i].name+" × "+q+"</span><b>"+won(C.menu[i].price*q)+"</b></div>";sub+=C.menu[i].price*q;cnt+=q;}}',
+      '  if(q>0){box+="<div class=\\"cart-line\\"><span>"+esc(C.menu[i].name)+" × "+q+"</span><b>"+won(C.menu[i].price*q)+"</b></div>";sub+=C.menu[i].price*q;cnt+=q;}}',
       ' var fee=C.biz==="delivery"?feeFor(sub):0;',
       ' $("cartBox").innerHTML=cnt?box:"<div class=\\"cart-line\\" style=\\"color:#68707c\\">"+(C.biz==="callout"?"요청 품목은 작업 전에 안내드립니다.":"아직 선택한 항목이 없습니다.")+"</div>";',
-      ' $("totalTxt").textContent=won(sub+fee);',
-      ' var note="";if(C.biz==="delivery"){note="기본 배달비 "+won(C.fee)+(C.freeMin?(" · "+won(C.freeMin)+" 이상 무료배달"):"")+(C.maxKm?(" · 최대 "+C.maxKm+"km"):"");}',
+      ' $("totalTxt").textContent=won(sub>0?sub+fee:0);',
+      ' var note="";if(C.biz==="delivery"){note="기본 배달비 "+(C.fee?won(C.fee):"무료")+(C.freeMin?(" · "+won(C.freeMin)+" 이상 무료배달"):"")+(C.maxKm?(" · 최대 "+C.maxKm+"km"):"");}',
       ' else if(C.biz==="callout"){note=(C.calloutFee||"")+(C.calloutArea?(" · 가능 지역 "+C.calloutArea):"");}',
       ' else{note="예약 확정 시 가게에서 연락드립니다.";}',
       ' $("feeNote").textContent=note;',
-      ' window.__sub=sub;window.__cnt=cnt;',
       '}',
       'document.addEventListener("click",function(e){var b=e.target.closest?e.target.closest("[data-inc],[data-dec]"):null;if(!b)return;',
       ' var idx=parseInt(b.getAttribute("data-inc")||b.getAttribute("data-dec"),10);',
       ' if(b.hasAttribute("data-inc")){qty[idx]=(qty[idx]||0)+1;}else{qty[idx]=(qty[idx]||0)-1;if(qty[idx]<=0)delete qty[idx];}',
       ' render();});',
       'render();',
-      'var modeEl=$("c-mode");if(modeEl){modeEl.addEventListener("change",function(){var w=$("addrWrap");if(w)w.style.display=modeEl.value==="pickup"?"none":"block";});}',
+      'var modeEl=$("c-mode");function syncMode(){if(!modeEl)return;var pk=modeEl.value==="pickup";if($("addrWrap"))$("addrWrap").style.display=pk?"none":"block";if($("payWrap"))$("payWrap").style.display=pk?"none":"block";}',
+      'if(modeEl){modeEl.addEventListener("change",syncMode);syncMode();}',
+      // 내 주문 상태 확인 + 완료 알림
+      'var LK="bw_last_order_"+C.id;var last=null,timer=null;function lRead(){try{var o=JSON.parse(localStorage.getItem(LK)||"null");if(!o||!o.id)return null;if(o.at&&Date.now()-o.at>86400000)return null;return o}catch(e){return null}}',
+      'function lWrite(){try{localStorage.setItem(LK,JSON.stringify(last))}catch(e){}}var ST={new:"가게에서 확인하고 있어요",confirmed:"사장님이 접수했어요!",completed:"완료되었어요",cancelled:"가게 사정으로 취소되었어요"};var BD={new:"확인 중",confirmed:"접수 완료",completed:"완료",cancelled:"취소됨"};',
+      'function chip(){var c=$("myChip");if(!c)return;if(!last){c.hidden=true;return}var st=last.status||"new";c.hidden=false;c.textContent=(last.order_no||"주문")+" · "+(BD[st]||"");}',
+      'function showDone(st){var m=(st==="completed"&&last&&last.push_memo)?"<div class=\\"push-memo\\"><b>"+esc(C.name)+" 완료 알림</b><br>"+esc(last.push_memo)+"</div>":"";var d=$("done");if(d&&!d.hidden&&last)d.innerHTML="<b>"+(last.order_no||"접수")+"</b> "+esc(ST[st]||"")+m;var pn=$("myPanel");if(pn&&pn.classList.contains("show")&&last)pn.innerHTML="<b>"+(last.order_no||"주문")+" · "+(BD[st]||"")+"</b>"+esc(ST[st]||"")+m;}',
+      'if($("myChip"))$("myChip").addEventListener("click",function(){var pn=$("myPanel");if(!pn||!last)return;var st=last.status||"new";var m=(st==="completed"&&last.push_memo)?"<div class=\\"push-memo\\">"+esc(last.push_memo)+"</div>":"";pn.innerHTML="<b>"+(last.order_no||"주문")+" · "+(BD[st]||"")+"</b>"+esc(ST[st]||"")+m;pn.classList.toggle("show");});',
+      'function notify(st){try{if(st!=="completed"||typeof Notification==="undefined"||Notification.permission!=="granted")return;if(window.__bwPushed===last.id)return;window.__bwPushed=last.id;new Notification(C.name+" · 완료",{body:last.push_memo||ST.completed,tag:"bw-"+last.id});}catch(e){}}',
+      'function poll(){if(!last)return;fetch("api/orders/"+last.id+"/status",{headers:{Accept:"application/json"}}).then(function(r){return r.json()}).then(function(d){if(!d||!d.ok)return;var before=last.status;last.status=d.status;last.push_memo=d.push_memo||"";last.cancel_reason=d.cancel_reason||"";lWrite();chip();if(before!==d.status){showDone(d.status);notify(d.status);if(d.status==="completed"||d.status==="cancelled")clearInterval(timer);}}).catch(function(){});}',
+      'function remember(o){last={id:o.id,order_no:o.order_no,status:o.status||"new",push_memo:o.push_memo||"",cancel_reason:o.cancel_reason||"",at:Date.now()};lWrite();chip();clearInterval(timer);timer=setInterval(poll,3000);poll();try{if(typeof Notification!=="undefined"&&Notification.permission==="default")Notification.requestPermission();}catch(e){}}',
+      'last=lRead();if(last){chip();showDone(last.status);if(last.status!=="completed"&&last.status!=="cancelled")timer=setInterval(poll,3000);}',
       '$("submitBtn").addEventListener("click",function(){',
       ' var btn=this,err=$("err"),done=$("done");err.hidden=true;',
-      ' var name=$("c-name").value.trim(),phone=$("c-phone").value.trim(),memo=$("c-memo").value.trim();',
+      ' var phone=$("c-phone").value.trim(),memo=$("c-memo").value.trim();var addrEl=$("c-addr");var addr=addrEl?addrEl.value.trim():"";',
       ' var items=[];for(var k in qty){items.push({idx:parseInt(k,10),qty:qty[k]});}',
-      ' if(!name){err.textContent="성함을 입력해 주세요.";err.hidden=false;return;}',
       ' if(!phone){err.textContent="연락처를 입력해 주세요.";err.hidden=false;return;}',
       ' if(C.biz!=="callout"&&!items.length){err.textContent="항목을 선택해 주세요.";err.hidden=false;return;}',
+      ' if(C.biz==="delivery"&&$("c-mode").value!=="pickup"&&!addr){err.textContent="배달 주소를 입력해 주세요.";err.hidden=false;return;}',
       ' if(C.biz==="callout"&&!memo){err.textContent="증상이나 요청사항을 입력해 주세요.";err.hidden=false;return;}',
-      ' var body={customer_name:name,customer_phone:phone,items:items,memo:memo};',
-      ' if(C.biz==="delivery"){body.delivery_mode=$("c-mode").value;body.order_type=$("c-pay").value;body.address=$("c-addr").value.trim();body.distance_km=C.baseKm;}',
+      ' gSave({phone:phone,address:(C.biz!=="reserve"?addr:""),memo:memo});',
+      ' var body={customer_name:"",customer_phone:phone,items:items,memo:memo};',
+      ' if(C.biz==="delivery"){body.delivery_mode=$("c-mode").value;body.order_type=$("c-pay").value;body.address=addr;body.distance_km=C.baseKm;}',
       ' if(C.biz==="reserve"){body.reserve_date=$("c-date").value;body.reserve_time=$("c-time").value;}',
-      ' if(C.biz==="callout"){var a=$("c-addr");if(a)body.address=a.value.trim();}',
+      ' if(C.biz==="callout"){body.address=addr;}',
       ' btn.disabled=true;',
       ' fetch("api/stores/"+C.id+"/orders",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(body)})',
       ' .then(function(r){return r.json().catch(function(){return null}).then(function(d){if(!r.ok||!d||d.ok===false){throw new Error((d&&d.message)||"접수하지 못했습니다.");}return d;});})',
-      ' .then(function(d){done.hidden=false;done.innerHTML="<b>"+(d.order&&d.order.order_no?d.order.order_no:"접수")+"</b> 접수되었습니다. 가게에서 확인 후 연락드립니다.";',
-      '  qty={};render();$("c-memo").value="";})',
+      ' .then(function(d){var o=d.order||{};done.hidden=false;done.innerHTML="<b>"+(o.order_no||"접수")+"</b> 접수되었습니다. 가게에서 확인 후 연락드립니다.";remember(o);',
+      '  qty={};render();})',
       ' .catch(function(e){err.textContent=e.message||"접수하지 못했습니다.";err.hidden=false;})',
       ' .then(function(){btn.disabled=false;});',
       '});',
+      'document.addEventListener("visibilitychange",function(){if(!document.hidden)poll();});',
       '})();'
     ].join('\n');
   }
@@ -1384,9 +1581,9 @@
   function pausedPage(name, by) {
     var who = by === 'partner' ? '담당 파트너' : '가게';
     return '<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">' +
-      '<meta name="viewport" content="width=device-width, initial-scale=1.0">' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">' +
       '<title>' + esc(name) + ' 운영 일시 중지</title>' +
-      '<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0d0f13;color:#f2f4f8;' +
+      '<style>*{-webkit-user-select:none;user-select:none}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0d0f13;color:#f2f4f8;' +
       'font-family:Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;padding:24px;text-align:center}' +
       '.box{max-width:360px}h1{font-size:20px;margin:0 0 10px}p{color:#9aa4b3;font-size:14px;line-height:1.7;margin:0}' +
       '.b{display:inline-block;margin-top:16px;padding:8px 14px;border-radius:999px;background:#1f2530;font-size:12px;font-weight:800;color:#9aa4b3}</style></head>' +
@@ -1396,41 +1593,58 @@
   }
 
   function partnerPage(ag) {
-    var theme = ag.theme || 'blue';
-    var accent = { blue: '#2563eb', emerald: '#059669', rose: '#e11d48', amber: '#d97706', charcoal: '#334155', lavender: '#7c3aed' }[theme] || '#2563eb';
+    var th = P_THEMES[ag.theme || 'blue'] || P_THEMES.blue;
+    var accent = th.accent;
     var total = 0;
-    for (var i = 0; i < DB.stores.length; i++) if (DB.stores[i].agency_id === ag.id) total++;
+    var phone = ag.phone || '';
+    var tel = phone.replace(/[^0-9+]/g, '');
+    var art = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+      "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 420'><circle cx='520' cy='80' r='130' fill='" + accent + "' opacity='.34'/>" +
+      "<rect x='390' y='120' width='180' height='240' rx='26' fill='#ffffff' opacity='.93'/>" +
+      "<rect x='414' y='152' width='132' height='96' rx='12' fill='" + accent + "' opacity='.25'/>" +
+      "<rect x='414' y='270' width='110' height='14' rx='7' fill='" + accent + "' opacity='.5'/>" +
+      "<rect x='414' y='300' width='76' height='14' rx='7' fill='" + accent + "' opacity='.35'/>" +
+      "<circle cx='120' cy='330' r='90' fill='#ffffff' opacity='.08'/></svg>");
+    var heroBg = 'url("' + art + '") right -10px center / 62% auto no-repeat, ' + th.bg;
+    var cover = str(ag.cover_image).indexOf('data:image/') === 0 ? ag.cover_image : '';
+    var logo = str(ag.logo_image).indexOf('data:image/') === 0 ? ag.logo_image : '';
     return '<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">' +
-      '<meta name="viewport" content="width=device-width, initial-scale=1.0">' +
-      '<title>' + esc(ag.name) + ' | 파트너 영업 홈페이지</title>' +
-      '<style>:root{--p:' + accent + '}body{margin:0;background:#0d0f13;color:#f2f4f8;' +
-      'font-family:Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;line-height:1.6}' +
-      '.w{max-width:640px;margin:0 auto;padding:0 18px}' +
-      '.hero{padding:56px 0 40px;background:linear-gradient(150deg,' + accent + ' 0%,#0d0f13 100%)}' +
-      '.k{display:inline-block;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.14);font-size:12px;font-weight:800}' +
-      'h1{font-size:28px;font-weight:900;margin:16px 0 8px;letter-spacing:-.03em}' +
-      'p.lead{margin:0;color:#cbd5e1;font-size:15px}' +
-      '.sec{padding:26px 0;border-top:1px solid #232a36}' +
-      'h2{font-size:17px;font-weight:900;margin:0 0 12px}' +
-      '.card{background:#171b22;border:1px solid #2a3140;border-radius:16px;padding:16px;margin-bottom:10px}' +
-      '.card b{display:block;font-size:15px;font-weight:800}' +
-      '.card span{color:#9aa4b3;font-size:13px}' +
-      '.cta{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 20px;border-radius:13px;' +
-      'background:' + accent + ';color:#fff;font-weight:900;text-decoration:none;margin-top:6px}' +
-      '.foot{padding:22px 0 40px;color:#707a89;font-size:12px}</style></head><body>' +
-      '<div class="hero"><div class="w"><span class="k">' + esc(ag.region || '지역 담당 파트너') + '</span>' +
-      '<h1>' + esc(ag.name) + '</h1>' +
-      '<p class="lead">동네 가게 홈페이지·주문 접수·예약을 한 번에. 담당 파트너가 직접 세팅해 드립니다.</p>' +
-      '<a class="cta" href="tel:' + esc((ag.phone || '').replace(/[^0-9+]/g, '')) + '">' + esc(ag.phone || '문의하기') + '</a></div></div>' +
-      '<div class="w"><section class="sec"><h2>이런 걸 해 드립니다</h2>' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">' +
+      '<title>' + esc(ag.name) + ' - 지역 가게 홈페이지 제작 파트너</title>' +
+      '<style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}html,body{overflow-x:hidden}body{margin:0;background:#f3f6fb;color:#0f172a;touch-action:pan-y;' +
+      'font-family:Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;line-height:1.65;word-break:keep-all}' +
+      '.w{max-width:760px;margin:0 auto;padding:0 18px}input,textarea{-webkit-user-select:text;user-select:text;font-size:16px}' +
+      '.head{position:sticky;top:0;z-index:20;background:rgba(11,18,32,.96);color:#fff}.head-in{display:flex;align-items:center;justify-content:space-between;gap:10px;height:58px}' +
+      '.logo{display:flex;align-items:center;gap:9px;min-width:0}.logo img{width:34px;height:34px;border-radius:10px;object-fit:contain;background:#fff;padding:2px}' +
+      '.logo b{font-size:16px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:58vw}.logo small{display:block;font-size:11px;color:#94a3b8;font-weight:700}' +
+      '.call{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;background:#f59e0b;color:#1a1408;font-weight:900;font-size:13.5px;text-decoration:none;flex:none}' +
+      '.hero{position:relative;overflow:hidden;background:' + heroBg + ';color:#fff}' +
+      '.hero-cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.hero.has-cover::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,9,18,.58),rgba(5,9,18,.74))}' +
+      '.hero .w{position:relative;z-index:2;padding:34px 18px 38px}.hero .badge{display:inline-block;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.12);font-size:12px;font-weight:800;color:#e2e8f0}' +
+      '.hero h1{margin:14px 0 0;font-size:clamp(25px,7vw,40px);line-height:1.25;letter-spacing:-.03em;font-weight:900}.hero p{margin:12px 0 0;color:#cbd5e1;font-size:15px;line-height:1.7}' +
+      '.sec{padding:28px 0;border-top:1px solid #e2e8f0}h2{margin:0 0 12px;font-size:19px;font-weight:900}' +
+      '.cards{display:grid;gap:9px}.card{background:#fff;border:1px solid #dbe3ef;border-radius:15px;padding:15px}.card b{display:block;font-size:15px;font-weight:800}.card span{color:#475569;font-size:13.5px}' +
+      '.contact{background:linear-gradient(160deg,#0b1220,' + accent + ');color:#fff;border-radius:18px;padding:20px 18px}.contact h3{margin:0;font-size:18px;font-weight:900}.contact p{margin:6px 0 0;font-size:13.5px;color:#e2e8f0}' +
+      '.contact a.big{display:flex;align-items:center;justify-content:center;min-height:52px;margin-top:14px;border-radius:13px;background:#f59e0b;color:#1a1408;font-weight:900;font-size:17px;text-decoration:none}' +
+      '.foot{padding:22px 0 34px;color:#64748b;font-size:12.5px;line-height:1.8}.foot b{display:block;color:#0f172a;font-size:14px}' +
+      '</style></head><body>' +
+      '<header class="head"><div class="w head-in"><div class="logo">' + (logo ? '<img src="' + esc(logo) + '" alt="' + esc(ag.name) + ' 로고">' : '') +
+      '<span><b>' + esc(ag.name) + '</b><small>지역 가게 홈페이지 제작 파트너</small></span></div>' +
+      (phone ? '<a class="call" href="tel:' + esc(tel) + '">전화 상담</a>' : '') + '</div></header>' +
+      '<section class="hero' + (cover ? ' has-cover' : '') + '">' + (cover ? '<img class="hero-cover" src="' + esc(cover) + '" alt="대표 사진">' : '') +
+      '<div class="w"><span class="badge">' + esc(ag.region || '지역 담당 파트너') + ' · ' + th.badge + '</span>' +
+      '<h1>' + th.headline + '</h1><p>' + esc(ag.name) + '이(가) ' + esc(ag.region || '우리 지역') + ' 가게를 위해 ' + th.lead + '</p></div></section>' +
+      '<div class="w"><section class="sec"><h2>이런 걸 해 드립니다</h2><div class="cards">' +
       '<div class="card"><b>가게 홈페이지 30종 업종 템플릿</b><span>QR 한 장으로 손님이 바로 주문·예약</span></div>' +
       '<div class="card"><b>실시간 주문 접수판</b><span>주문 알림·접수 확인·처리 완료까지 한 화면</span></div>' +
+      '<div class="card"><b>라이더 배차 연동</b><span>배송요청 → 배차 → 픽업 → 완료까지 자동</span></div>' +
       '<div class="card"><b>예약·출장 요청</b><span>미용·세차·수리 업종은 예약/출장 접수로 전환</span></div>' +
-      '</section>' +
-      '<section class="sec"><h2>담당 파트너</h2><div class="card"><b>' + esc(ag.manager || ag.name) + '</b>' +
-      '<span>' + esc(ag.region || '') + ' · 운영 중인 가게 ' + total + '곳</span></div>' +
-      (ag.memo ? '<p style="color:#9aa4b3;font-size:13px">' + esc(ag.memo) + '</p>' : '') +
-      '</section><div class="foot">바로웹 · 시연용 데모 페이지</div></div></body></html>';
+      '</div></section>' +
+      '<section class="sec"><h2>담당 파트너</h2><div class="contact"><h3>' + esc(ag.name) + '</h3>' +
+      '<p>' + esc(ag.region || '') + ' · 담당 ' + esc(ag.manager || '담당자') + ' · 운영 중인 가게 ' + total + '곳</p>' +
+      (ag.memo ? '<p>' + esc(ag.memo) + '</p>' : '') +
+      (phone ? '<a class="big" href="tel:' + esc(tel) + '">' + esc(phone) + ' 전화 상담</a>' : '') + '</div></section>' +
+      '<div class="foot"><b>' + esc(ag.name) + ' · 지역 가게 홈페이지 제작 파트너</b>담당 지역 ' + esc(ag.region || '') + ' · 담당자 ' + esc(ag.manager || '담당자') + (phone ? '<br>연락처 ' + esc(phone) : '') + '</div></div></body></html>';
   }
 
   /* --------------------------------------------------------- fetch 가로채기 */
@@ -1471,7 +1685,7 @@
   function baseDir() {
     var p = location.pathname;
     // 역할 폴더(/baroweb-demo/hq/ 등)에서는 손님 화면 view.html 이 상위(루트)에 있다.
-    if (/\/(hq|partner|store|guest)\/$/.test(p)) p = p.replace(/(hq|partner|store|guest)\/$/, '');
+    if (/\/(hq|partner|store|guest|rider)\/$/.test(p)) p = p.replace(/(hq|partner|store|guest|rider)\/$/, '');
     return p.slice(0, p.lastIndexOf('/') + 1);
   }
   window.BW_DEMO_URL = function (id) {
@@ -1480,10 +1694,20 @@
     }
     return location.origin + baseDir() + 'view.html?id=' + id;
   };
+  window.BW_DEMO_PARTNER_URL = function (id) {
+    if (location.protocol !== 'http:' && location.protocol !== 'https:') {
+      return '(파일로 열면 주소가 만들어지지 않습니다)';
+    }
+    return location.origin + baseDir() + 'view.html?partner=' + id;
+  };
   window.BW_DEMO = {
     storePageById: function (id) {
       var s = findStore(id);
       return s ? storePage(s) : null;
+    },
+    partnerPageById: function (id) {
+      var ag = findAgency(id);
+      return ag ? partnerPage(ag) : null;
     },
     notFound: function () {
       return '<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">' +

@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0, viewport-fit=cover">
 <meta name="theme-color" content="#0d0f13">
 <meta name="robots" content="noindex, nofollow">
 <title>가게 홈페이지 | 바로웹</title>
@@ -12,6 +12,11 @@
 <body>
 <script>
 (function(){
+  var pid = parseInt((location.search.match(/[?&]partner=(\d+)/) || [])[1] || '0', 10);
+  if (pid && window.BW_DEMO && window.BW_DEMO.partnerPageById) {
+    var ph = window.BW_DEMO.partnerPageById(pid);
+    if (ph) { document.open(); document.write(ph); document.close(); return; }
+  }
   var id = parseInt((location.search.match(/[?&]id=(\d+)/) || [])[1] || '0', 10);
   var html = (window.BW_DEMO && id) ? window.BW_DEMO.storePageById(id) : null;
   if (!html) html = window.BW_DEMO ? window.BW_DEMO.notFound() : '<p>데모 스크립트를 불러오지 못했습니다.</p>';

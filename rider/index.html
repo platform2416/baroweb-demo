@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0d0f13">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" href="../icon-rider-192.png">
+<link rel="apple-touch-icon" href="../icon-rider-192.png">
+<title>바로웹 라이더</title>
+<script>(function(){var l=document.querySelector('link[rel="manifest"]');if(l&&location.pathname&&/\/rider\/index\.html$/.test(location.pathname))l.setAttribute('href','./manifest.json');if('serviceWorker' in navigator && location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(function(){});})();</script>
+<style>
+  :root{
+    --bg:#0d0f13; --bg2:#11141a; --card:#171b22; --fill:#1f2530; --fill2:#283040;
+    --text:#f2f4f8; --muted:#9aa4b3; --faint:#707a89;
+    --line:#2a3140; --accent:#0ea5e9; --accent-soft:rgba(14,165,233,.18);
+    --green:#4ade80; --green-soft:rgba(74,222,128,.14);
+    --amber:#fbbf24; --amber-soft:rgba(251,191,36,.14);
+    --red:#f87171; --red-soft:rgba(248,113,113,.14);
+    --radius:16px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  [hidden]{display:none !important}
+  html{overflow-x:hidden}
+  html,body{max-width:100%}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:Pretendard,'Pretendard Variable',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:15px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere;overflow-x:hidden;touch-action:pan-y;padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+  input,textarea,select{-webkit-user-select:text;user-select:text}
+  button,input{font-family:inherit}
+  svg{display:block}
+  .wrap{width:100%;max-width:720px;margin:0 auto;padding:0 14px}
+  .app-head{background:var(--card);border-radius:var(--radius);padding:14px;margin-top:12px;display:grid;gap:9px;min-width:0}
+  .head-top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+  .head-top h1{margin:0;font-size:18px;font-weight:800;letter-spacing:-.02em;display:flex;align-items:center;gap:8px;min-width:0}
+  .head-top h1 .mark{width:30px;height:30px;flex:none;border-radius:9px;background:var(--accent);color:#04202c;display:grid;place-items:center}
+  .head-top h1 .mark svg{width:18px;height:18px}
+  .rider-chip{font-size:12px;font-weight:800;color:#bae6fd;background:var(--accent-soft);border-radius:999px;padding:5px 10px;white-space:nowrap;max-width:55vw;overflow:hidden;text-overflow:ellipsis}
+  .tabs{display:flex;background:var(--fill);border-radius:12px;padding:3px;gap:3px}
+  .tabs button{flex:1;min-height:44px;border:0;border-radius:10px;background:transparent;color:var(--muted);font-size:13.5px;font-weight:800;cursor:pointer}
+  .tabs button.on{background:var(--accent);color:#04202c}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 14px;border-radius:12px;border:0;font-size:14px;font-weight:800;color:var(--text);background:var(--fill);cursor:pointer;white-space:nowrap}
+  .btn:active{transform:scale(.97)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.primary{background:var(--accent);color:#04202c}
+  .btn.sm{min-height:44px;padding:0 12px;font-size:13px;border-radius:11px}
+  .btn.good{background:var(--green-soft);color:#86efac}
+  .btn.soft{background:var(--fill)}
+  .btn.danger{background:var(--red-soft);color:#fca5a5}
+  .sec-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:16px 0 8px}
+  .sec-head h2{margin:0;font-size:16px;font-weight:800}
+  .sec-head span{font-size:12px;color:var(--muted);font-weight:700}
+  .card-list{display:grid;gap:9px}
+  .call{background:var(--card);border-radius:15px;padding:13px;display:grid;gap:9px;min-width:0;border:1.5px solid transparent}
+  .call.wait{border-color:rgba(14,165,233,.45)}
+  .call.mine{border-color:rgba(74,222,128,.45)}
+  .call-top{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .call-top b{font-size:15px;font-weight:800}
+  .tag{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:800;white-space:nowrap}
+  .tag.wait{background:var(--accent-soft);color:#bae6fd}
+  .tag.assigned{background:var(--green-soft);color:#86efac}
+  .tag.picked{background:var(--amber-soft);color:#fcd34d}
+  .tag.done{background:var(--fill2);color:var(--muted)}
+  .call-time{margin-left:auto;font-size:12px;color:var(--faint)}
+  .place{display:grid;gap:3px;background:var(--fill);border-radius:12px;padding:10px 11px;min-width:0}
+  .place small{font-size:11px;font-weight:800;color:var(--faint);letter-spacing:.03em}
+  .place-btn{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;padding:0;border:0;background:none;color:var(--text);text-align:left;font-size:14.5px;font-weight:800;cursor:pointer;min-width:0}
+  .place-btn span{min-width:0;overflow-wrap:anywhere}
+  .place-btn em{flex:none;font-style:normal;font-size:11.5px;font-weight:800;color:#7dd3fc;background:var(--accent-soft);padding:4px 8px;border-radius:999px}
+  .place-sub{font-size:12.5px;color:var(--muted);font-weight:600}
+  .call-meta{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;color:var(--muted)}
+  .call-meta b{color:var(--text);font-weight:800}
+  .call-memo{margin:0;font-size:12.5px;color:#fcd34d;font-weight:700}
+  .call-btns{display:flex;gap:7px;flex-wrap:wrap}
+  .call-btns .btn{flex:1 1 120px}
+  .empty{padding:22px 14px;border-radius:15px;background:var(--card);text-align:center;color:var(--muted);font-size:13.5px}
+  .gate{background:var(--card);border-radius:var(--radius);padding:16px;margin-top:12px}
+  .gate h2{margin:0;font-size:17px;font-weight:800}
+  .field{margin-top:12px}
+  .field label{display:block;font-size:12.5px;font-weight:800;color:var(--muted);margin-bottom:5px}
+  .field input{width:100%;min-height:46px;padding:10px 12px;border-radius:12px;border:1.5px solid transparent;background:var(--fill);color:var(--text);font-size:16px;outline:none}
+  .field input:focus{border-color:#60a5fa;background:var(--fill2)}
+  .gate .btn{width:100%;margin-top:14px;min-height:48px}
+  .form-err{margin:10px 0 0;padding:9px 11px;border-radius:10px;background:var(--red-soft);color:#fca5a5;font-size:13px;font-weight:700}
+  .sheet-mask{position:fixed;inset:0;z-index:70;background:rgba(6,8,14,.68);display:none;align-items:flex-end;justify-content:center}
+  .sheet-mask.show{display:flex}
+  .sheet{width:100%;max-width:520px;background:var(--card);border-radius:20px 20px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom));display:grid;gap:9px}
+  .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .sheet-head b{font-size:16px;font-weight:800}
+  .sheet-head .x{width:44px;height:44px;border-radius:12px;border:0;background:var(--fill);color:var(--text);font-size:20px;cursor:pointer}
+  .nav-addr{font-size:13.5px;font-weight:700;color:var(--muted);background:var(--fill);border-radius:11px;padding:10px 12px;overflow-wrap:anywhere}
+  .nav-links{display:grid;gap:8px}
+  .nav-links a{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:13px;text-decoration:none;font-size:15px;font-weight:800;color:#04202c;background:var(--accent)}
+  .nav-links a.kakao{background:#fee500;color:#3c1e1e}
+  .nav-links a.tmap{background:#ef4444;color:#fff}
+  .nav-links a.naver{background:#03c75a;color:#fff}
+  .toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translate(-50%,12px);width:max-content;max-width:90vw;padding:12px 16px;border-radius:14px;background:#e8edf5;color:#0d0f13;font-size:13.5px;font-weight:700;box-shadow:0 12px 32px rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity .18s ease-out,transform .18s ease-out;z-index:120;text-align:center}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+<script src="../demo-data.js"></script>
+<script src="../demo.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="app-head">
+    <div class="head-top">
+      <h1><span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M6 17 9 9h5l4 8"/><path d="M14 9h4l2 4"/><path d="M9 9 8 5H5"/></svg></span>바로웹 라이더</h1>
+      <span class="rider-chip" id="riderChip">기사 확인 중…</span>
+    </div>
+    <div class="tabs" role="tablist" aria-label="배차 목록">
+      <button type="button" role="tab" id="tabWaiting" data-tab="waiting" class="on">대기 콜 <span id="cntWaiting">0</span></button>
+      <button type="button" role="tab" id="tabMine" data-tab="mine">내 배차 <span id="cntMine">0</span></button>
+      <button type="button" role="tab" id="tabDone" data-tab="done">완료</button>
+    </div>
+  </div>
+
+  <div id="riderGate" hidden>
+    <div class="gate">
+      <h2>기사 이름 입력</h2>
+      <div class="field"><label for="rName">기사 이름</label><input id="rName" type="text" maxlength="20" autocomplete="off" placeholder="예: 김기사"></div>
+      <div class="field"><label for="rPhone">연락처 (선택)</label><input id="rPhone" type="tel" inputmode="tel" maxlength="20" autocomplete="off" placeholder="예: 010-0000-0000"></div>
+      <p class="form-err" id="rGateErr" role="alert" hidden></p>
+      <button type="button" class="btn primary" id="rSaveBtn">시작하기</button>
+    </div>
+  </div>
+
+  <div id="riderMain" hidden>
+    <div class="sec-head"><h2 id="listTitle">대기 콜</h2><span id="listSub"></span></div>
+    <div class="card-list" id="callList"></div>
+  </div>
+</div>
+
+<div class="sheet-mask" id="navMask">
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="길안내">
+    <div class="sheet-head"><b>길안내</b><button type="button" class="x" data-action="close-nav" aria-label="닫기">×</button></div>
+    <div class="nav-addr" id="navAddr"></div>
+    <div class="nav-links">
+      <a class="naver" id="navNaver" href="#" target="_blank" rel="noopener">네이버지도로 길찾기</a>
+      <a class="kakao" id="navKakao" href="#" target="_blank" rel="noopener">카카오맵으로 길찾기</a>
+      <a class="tmap" id="navTmap" href="#" target="_blank" rel="noopener">티맵으로 길찾기</a>
+      <button type="button" class="btn soft" data-action="copy-addr" id="navCopyBtn">주소 복사</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  'use strict';
+  var PROFILE_KEY = 'bw_rider_profile';
+  var DONE_KEY = 'bw_rider_done';
+  var state = { profile: null, tab: 'waiting', calls: [], timer: null, busy: false, polling: false, done: [] };
+  function $(id){ return document.getElementById(id); }
+  function esc(v){ return String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function won(n){ return Number(n || 0).toLocaleString('ko-KR') + '원'; }
+  function toast(msg){
+    var t = $('toast'); if (!t) return;
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function(){ t.classList.remove('show'); }, 3200);
+  }
+  function loadProfile(){
+    try {
+      var p = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null');
+      if (p && p.key && p.name) return p;
+    } catch (e) {}
+    return null;
+  }
+  function saveProfile(p){ try { localStorage.setItem(PROFILE_KEY, JSON.stringify(p)); } catch (e) {} }
+  function loadDone(){
+    try { var a = JSON.parse(localStorage.getItem(DONE_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+  }
+  function saveDone(a){ try { localStorage.setItem(DONE_KEY, JSON.stringify(a.slice(0, 30))); } catch (e) {} }
+
+  function api(method, path, body){
+    var opt = { method: method, headers: { 'Accept': 'application/json' } };
+    if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+    return fetch('../' + path, opt).then(function(res){
+      return res.json().catch(function(){ return null; }).then(function(data){
+        if (!res.ok || (data && data.ok === false)) {
+          var err = new Error((data && data.message) || ('요청을 처리하지 못했습니다. (' + res.status + ')'));
+          err.status = res.status; err.data = data || {};
+          throw err;
+        }
+        return data || {};
+      });
+    });
+  }
+
+  function statusLabel(c){
+    if (c.dispatch_status === 'waiting') return '<span class="tag wait">대기</span>';
+    if (c.dispatch_status === 'assigned') return '<span class="tag assigned">배차됨</span>';
+    if (c.dispatch_status === 'picked_up') return '<span class="tag picked">픽업 완료</span>';
+    if (c.dispatch_status === 'done') return '<span class="tag done">완료</span>';
+    return '';
+  }
+
+  function placeHtml(label, text, sub){
+    if (!text) return '';
+    return '<div class="place"><small>' + esc(label) + '</small>' +
+      '<button type="button" class="place-btn" data-action="open-nav" data-addr="' + esc(text) + '">' +
+        '<span>' + esc(text) + '</span><em>길안내</em></button>' +
+      (sub ? '<div class="place-sub">' + esc(sub) + '</div>' : '') + '</div>';
+  }
+
+  function callCard(c, mine){
+    var time = String(c.created_at || '').slice(11, 16);
+    var btns = '';
+    if (c.dispatch_status === 'waiting') {
+      btns = '<div class="call-btns"><button type="button" class="btn primary" data-action="accept" data-id="' + c.id + '">콜 수락 (배차)</button></div>';
+    } else if (c.dispatch_status === 'assigned') {
+      btns = '<div class="call-btns">' +
+        '<button type="button" class="btn danger" data-action="release" data-id="' + c.id + '">배차 취소</button>' +
+        '<button type="button" class="btn primary" data-action="pickup" data-id="' + c.id + '">픽업 완료</button></div>';
+    } else if (c.dispatch_status === 'picked_up') {
+      btns = '<div class="call-btns">' +
+        '<button type="button" class="btn danger" data-action="release" data-id="' + c.id + '">배차 취소</button>' +
+        '<button type="button" class="btn good" data-action="complete" data-id="' + c.id + '">수행완료</button></div>';
+    }
+    return '<article class="call ' + (mine ? 'mine' : 'wait') + '" data-order="' + c.id + '" data-ds="' + esc(c.dispatch_status) + '">' +
+      '<div class="call-top"><b>' + esc(c.order_no || ('주문 ' + c.id)) + '</b>' + statusLabel(c) +
+        (c.rider_name ? '<span class="tag done">' + esc(c.rider_name) + '</span>' : '') +
+        '<span class="call-time">' + esc(time) + '</span></div>' +
+      placeHtml('픽업 — 가게', c.store_name + ' · ' + (c.store_address || ''), c.store_phone ? '가게 전화 ' + c.store_phone : '') +
+      placeHtml('배달 — 손님 주소', c.address || '(주소 없음)', c.customer_phone ? '손님 연락처 ' + c.customer_phone : '') +
+      '<div class="call-meta"><span>결제 <b>' + (c.order_type === 'card' ? '현장 카드' : '현장 현금') + '</b></span><span>금액 <b>' + won(c.total) + '</b></span>' +
+        '<span>배달비 <b>' + (Number(c.delivery_fee) > 0 ? won(c.delivery_fee) : '무료') + '</b></span></div>' +
+      (c.memo ? '<p class="call-memo">요청 · ' + esc(c.memo) + '</p>' : '') +
+      btns + '</article>';
+  }
+
+  function doneCard(c){
+    var time = String(c.delivered_at || c.completed_at || '').slice(5, 16).replace('T', ' ');
+    return '<article class="call"><div class="call-top"><b>' + esc(c.order_no || ('주문 ' + c.id)) + '</b>' +
+      '<span class="tag done">완료</span><span class="call-time">' + esc(time) + '</span></div>' +
+      '<div class="call-meta"><span>가게 <b>' + esc(c.store_name || '') + '</b></span><span>주소 <b>' + esc(c.address || '') + '</b></span></div>' +
+      (c.push_memo ? '<p class="call-memo">고객 완료 알림 · ' + esc(c.push_memo) + '</p>' : '') + '</article>';
+  }
+
+  function render(){
+    if (!state.profile) {
+      $('riderGate').hidden = false; $('riderMain').hidden = true;
+      $('riderChip').textContent = '기사 이름을 입력해 주세요';
+      return;
+    }
+    $('riderGate').hidden = true; $('riderMain').hidden = false;
+    $('riderChip').textContent = state.profile.name + (/기사\s*$/.test(state.profile.name) ? ' 님' : ' 기사님');
+    var pkey = state.profile.key;
+    var waiting = state.calls.filter(function(c){ return c.dispatch_status === 'waiting'; });
+    var mine = state.calls.filter(function(c){ return (c.dispatch_status === 'assigned' || c.dispatch_status === 'picked_up') && c.rider_key === pkey; });
+    var others = state.calls.filter(function(c){ return (c.dispatch_status === 'assigned' || c.dispatch_status === 'picked_up') && c.rider_key !== pkey; });
+    $('cntWaiting').textContent = String(waiting.length);
+    $('cntMine').textContent = String(mine.length);
+    var tabs = { waiting: $('tabWaiting'), mine: $('tabMine'), done: $('tabDone') };
+    for (var k in tabs) tabs[k].classList.toggle('on', state.tab === k);
+    var el = $('callList'), title = $('listTitle'), sub = $('listSub');
+    if (state.tab === 'waiting') {
+      title.textContent = '대기 콜'; sub.textContent = waiting.length + '건';
+      el.innerHTML = waiting.length ? waiting.map(function(c){ return callCard(c, false); }).join('')
+        : '<div class="empty">지금은 대기 중인 배송요청이 없습니다.<br>새 요청이 들어오면 자동으로 표시됩니다.</div>';
+    } else if (state.tab === 'mine') {
+      title.textContent = '내 배차'; sub.textContent = mine.length + '건';
+      el.innerHTML = mine.length ? mine.map(function(c){ return callCard(c, true); }).join('')
+        : '<div class="empty">배차받은 건이 없습니다.<br>대기 콜에서 [콜 수락]을 눌러 배차받으세요.</div>';
+    } else {
+      title.textContent = '완료'; sub.textContent = state.done.length + '건';
+      el.innerHTML = state.done.length ? state.done.map(doneCard).join('')
+        : '<div class="empty">아직 완료한 배차가 없습니다.</div>';
+    }
+    // 다른 기사가 배차받은 건은 대기 목록에서 빠진다.
+    if (others.length) { /* noop: 다른 기사 배차 건은 어느 목록에도 보이지 않음 */ }
+  }
+
+  function poll(){
+    if (!state.profile || state.polling) return Promise.resolve();
+    state.polling = true;
+    return api('GET', 'api/rider/calls').then(function(res){
+      state.polling = false;
+      state.calls = res.calls || [];
+      render();
+    }).catch(function(){ state.polling = false; });
+  }
+  function startPolling(){
+    if (state.timer) clearInterval(state.timer);
+    state.timer = setInterval(function(){ if (!document.hidden) poll(); }, 2000);
+  }
+
+  function dispatchAction(id, action){
+    if (state.busy || !state.profile) return;
+    state.busy = true;
+    api('POST', 'api/orders/' + id + '/dispatch', { action: action, rider_key: state.profile.key, rider_name: state.profile.name })
+      .then(function(res){
+        state.busy = false;
+        var o = res.order || {};
+        if (action === 'accept') toast('배차받았습니다. 가게로 픽업 가세요.');
+        else if (action === 'pickup') toast('픽업 완료! 손님 주소로 이동하세요.');
+        else if (action === 'complete') {
+          toast('수행완료! 상점 주문이 완료 처리되고 고객에게 완료 알림이 전송됩니다.');
+          var rec = {
+            id: o.id, order_no: o.order_no, store_name: (findCall(id) || {}).store_name || '',
+            address: o.address || '', push_memo: o.push_memo || '',
+            delivered_at: o.delivered_at || '', completed_at: o.completed_at || ''
+          };
+          state.done = [rec].concat(state.done.filter(function(x){ return x.id !== rec.id; }));
+          saveDone(state.done);
+          state.tab = 'done';
+        } else if (action === 'release') toast('배차를 취소하고 대기 콜로 돌렸습니다.');
+        return poll();
+      })
+      .catch(function(e){ state.busy = false; toast(e.message || '처리하지 못했습니다.'); return poll(); });
+  }
+  function findCall(id){
+    for (var i = 0; i < state.calls.length; i++) if (state.calls[i].id === id) return state.calls[i];
+    return null;
+  }
+
+  document.addEventListener('click', function(e){
+    var el = e.target.closest ? e.target.closest('[data-action], [data-tab]') : null;
+    if (!el) return;
+    var tab = el.getAttribute('data-tab');
+    if (tab) { state.tab = (tab === 'mine' || tab === 'done') ? tab : 'waiting'; render(); return; }
+    var act = el.getAttribute('data-action');
+    var id = Number(el.getAttribute('data-id'));
+    if (act === 'accept' || act === 'pickup' || act === 'complete' || act === 'release') dispatchAction(id, act);
+    else if (act === 'open-nav') {
+      var addr = el.getAttribute('data-addr') || '';
+      var q = encodeURIComponent(addr);
+      $('navAddr').textContent = addr;
+      $('navNaver').href = 'https://map.naver.com/p/search/' + q;
+      $('navKakao').href = 'https://map.kakao.com/link/search/' + q;
+      $('navTmap').href = 'tmap://search?name=' + q;
+      $('navMask').classList.add('show');
+    } else if (act === 'close-nav') { $('navMask').classList.remove('show'); }
+    else if (act === 'copy-addr') {
+      var txt = $('navAddr').textContent || '';
+      function fallback(){
+        try {
+          var ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.top = '-1000px';
+          document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+          toast('주소를 복사했습니다.');
+        } catch (err) { toast('주소를 길게 눌러 복사해 주세요.'); }
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function(){ toast('주소를 복사했습니다.'); }, fallback);
+      else fallback();
+    }
+  });
+  document.addEventListener('click', function(e){
+    if (e.target && e.target.id === 'navMask') $('navMask').classList.remove('show');
+  });
+
+  $('rSaveBtn').addEventListener('click', function(){
+    var nm = (($('rName') && $('rName').value) || '').trim();
+    var ph = (($('rPhone') && $('rPhone').value) || '').trim();
+    if (!nm) { var er = $('rGateErr'); er.textContent = '기사 이름을 입력해 주세요.'; er.hidden = false; return; }
+    var key = 'rk_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    state.profile = { key: key, name: nm, phone: ph };
+    saveProfile(state.profile);
+    render(); startPolling(); poll();
+  });
+
+  function boot(){
+    state.profile = loadProfile();
+    state.done = loadDone();
+    render();
+    if (state.profile) { startPolling(); poll(); }
+    document.addEventListener('visibilitychange', function(){ if (!document.hidden && state.profile) poll(); });
+  }
+  boot();
+})();
+</script>
+</body>
+</html>
