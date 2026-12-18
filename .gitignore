@@ -1,2 +1,8 @@
 build.py
 test_local.py
+test_ui_flow.py
+verify_live.py
+deploy.sh
+ui_flow.log
+*.log
+__pycache__/
