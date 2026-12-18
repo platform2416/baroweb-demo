@@ -1202,7 +1202,9 @@
     } else {
       html.push('<div class="f"><label for="c-addr">방문 주소</label><input id="c-addr" type="text" maxlength="120" placeholder="예: 성남시 분당구 00동 00-0"></div>');
     }
-    html.push('<div class="f"><label for="c-memo">' + (biz === 'callout' ? '증상·요청사항 *' : '요청사항') + '</label><textarea id="c-memo" maxlength="200" placeholder="' + (biz === 'callout' ? '예: 싱크대 물이 안 내려가요. 3층입니다.' : '예: 덜 맵게 해주세요') + '"></textarea></div>');
+    var memoPh = biz === 'callout' ? '예: 싱크대 물이 안 내려가요. 3층입니다.'
+      : (biz === 'reserve' ? '예: 처음 방문, 디자인 상담' : '예: 덜 맵게 해주세요');
+    html.push('<div class="f"><label for="c-memo">' + (biz === 'callout' ? '증상·요청사항 *' : '요청사항') + '</label><textarea id="c-memo" maxlength="200" placeholder="' + memoPh + '"></textarea></div>');
     html.push('<button class="cta" id="submitBtn">' + (biz === 'reserve' ? '예약 접수' : (biz === 'callout' ? '출장 요청 접수' : '주문 접수')) + '</button>');
     html.push('<p class="err" id="err" hidden></p><div class="done" id="done" hidden></div>');
     html.push('</div></section>');
