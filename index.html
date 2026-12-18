@@ -163,7 +163,19 @@
   @media(max-width:420px){ .grid2{grid-template-columns:1fr} }
 
   /* HQ tabs + compact one-line list */
+  .hq-tabbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;min-width:0}
+  .hq-tabbar .hq-tabs{flex:1 1 220px;min-width:0;margin-top:0}
+  .hq-tabbar>.btn{flex:none}
   .hq-tabs{margin-top:12px}
+  /* 계정 발급 안내 모달 */
+  .acct-name{margin:4px 0 0;font-size:15px;font-weight:800;letter-spacing:-.01em}
+  .acct-box{display:grid;gap:8px;margin-top:10px;background:var(--fill);border-radius:14px;padding:12px 14px}
+  .acct-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .acct-row span{font-size:12.5px;color:var(--muted);font-weight:700}
+  .acct-row b{font-size:20px;font-weight:800;letter-spacing:.02em;color:#fff;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .acct-warn{display:flex;gap:7px;align-items:flex-start;margin:12px 0 0;padding:10px 11px;border-radius:11px;background:var(--amber-soft);color:#fde68a;font-size:12.5px;font-weight:700;line-height:1.55}
+  .acct-warn svg{width:16px;height:16px;flex:none;margin-top:2px;color:#fbbf24}
+  .acct-foot .btn{flex:1 1 130px}
   .row-list{display:grid;gap:8px}
   .row{background:var(--card);border-radius:14px;overflow:hidden}
   .row-top{display:flex;align-items:center;gap:6px;padding:4px 8px 4px 4px;min-height:60px}
@@ -438,10 +450,13 @@
 <main class="wrap" id="app">
   <section id="hqView">
     <div id="hqGate"></div>
-    <div class="seg hq-tabs" role="tablist" aria-label="본사 관리 목록" id="hqTabs" hidden>
-      <button type="button" role="tab" id="hqTabPartners" data-action="hq-tab" data-tab="partners">파트너</button>
-      <button type="button" role="tab" id="hqTabStores" data-action="hq-tab" data-tab="stores">가맹점</button>
-      <button type="button" role="tab" id="hqTabSettle" data-action="hq-tab" data-tab="settle">정산·만료</button>
+    <div class="hq-tabbar" id="hqTabbar" hidden>
+      <div class="seg hq-tabs" role="tablist" aria-label="본사 관리 목록" id="hqTabs">
+        <button type="button" role="tab" id="hqTabPartners" data-action="hq-tab" data-tab="partners">파트너</button>
+        <button type="button" role="tab" id="hqTabStores" data-action="hq-tab" data-tab="stores">가맹점</button>
+        <button type="button" role="tab" id="hqTabSettle" data-action="hq-tab" data-tab="settle">정산·만료</button>
+      </div>
+      <button type="button" class="btn sm soft" data-action="open-pw-modal" data-kind="hq" id="hqPwBtn">비밀번호 변경</button>
     </div>
     <div id="hqPartnersPane" hidden>
       <div class="sec-head">
@@ -473,23 +488,6 @@
       </div>
       <div id="settleBody"></div>
     </div>
-    <section class="panel" id="hqSecurityPanel" hidden>
-      <div class="sec-head" style="margin-top:0">
-        <div>
-          <h2>본사 비밀번호</h2>
-          <p class="sec-sub" id="hqSecSub"></p>
-        </div>
-      </div>
-      <div class="grid2">
-        <div class="field"><label for="hqCurPin">현재 비밀번호</label>
-          <input id="hqCurPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="예: 0000"></div>
-        <div class="field"><label for="hqNewPin">새 비밀번호 (4~6자리)</label>
-          <input id="hqNewPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="예: 2468"></div>
-      </div>
-      <p class="form-err" id="hqPwErr" role="alert" hidden></p>
-      <button type="button" class="btn soft block-btn" data-action="change-hq-pin" id="hqPwBtn">본사 비밀번호 변경</button>
-      <p class="form-hint">본사 비밀번호를 아는 사람만 파트너·가맹점·정산 화면을 열 수 있습니다. 처음 체험 비밀번호는 0000입니다.</p>
-    </section>
   </section>
 
   <section id="partnerView" hidden>
@@ -503,6 +501,7 @@
       <div class="app-head-actions">
         <button type="button" class="btn sm soft" data-action="preview-partner" id="partnerPreviewBtn">영업 홈페이지 보기</button>
         <button type="button" class="btn sm soft" data-action="download-partner" id="partnerDownloadBtn">HTML 저장</button>
+        <button type="button" class="btn sm soft" data-action="open-pw-modal" data-kind="partner" id="partnerPwBtn">비밀번호 변경</button>
       </div>
       <label class="pick pick-block" id="partnerPicker">
         <span>파트너 선택</span>
@@ -522,23 +521,6 @@
       <button type="button" class="btn primary" data-action="create-store" id="partnerCreateBtn">+ 가맹점 생성</button>
     </div>
     <div class="row-list" id="myStoreList"></div>
-    <section class="panel" id="partnerPwPanel">
-      <div class="sec-head" style="margin-top:0">
-        <div>
-          <h2>파트너 비밀번호</h2>
-          <p class="sec-sub">이 파트너 화면에 들어올 때 쓰는 비밀번호입니다.</p>
-        </div>
-      </div>
-      <div class="grid2">
-        <div class="field"><label for="partnerCurPin">현재 비밀번호</label>
-          <input id="partnerCurPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="처음 1234"></div>
-        <div class="field"><label for="partnerNewPin">새 비밀번호 (4~6자리)</label>
-          <input id="partnerNewPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="예: 2468"></div>
-      </div>
-      <p class="form-err" id="partnerPwErr" role="alert" hidden></p>
-      <button type="button" class="btn soft block-btn" data-action="change-partner-pin" id="partnerPwBtn">파트너 비밀번호 변경</button>
-      <p class="form-hint">비밀번호를 잊으면 본사 관리 화면의 파트너 패널에서 1234로 초기화할 수 있습니다.</p>
-    </section>
     </div>
   </section>
 
@@ -563,6 +545,7 @@
         <button type="button" class="btn primary" data-action="test-order" id="testOrderBtn">+ 테스트 주문 넣어보기</button>
         <button type="button" class="btn soft" data-action="preview-owner">손님 화면 보기</button>
         <button type="button" class="btn soft" data-action="sound-toggle" id="soundBtn">소리 켜짐</button>
+        <button type="button" class="btn soft" data-action="open-pw-modal" data-kind="owner" id="ownerPwBtn">비밀번호 변경</button>
       </div>
       <div class="sec-head">
         <div>
@@ -627,19 +610,6 @@
         </div>
         <div id="bizSetBody"></div>
       </section>
-
-      <section class="panel" id="ownerPwSection">
-        <div class="sec-head" style="margin-top:0">
-          <div>
-            <h2>점주 비밀번호 변경</h2>
-            <p class="sec-sub">새 비밀번호를 저장하면 다음 로그인부터 적용됩니다.</p>
-          </div>
-        </div>
-        <div class="field"><label for="ownerNewPin">새 비밀번호 (4~6자리 숫자)</label>
-          <input id="ownerNewPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="예: 2468"></div>
-        <p class="form-err" id="ownerPwErr" role="alert" hidden></p>
-        <button type="button" class="btn soft block-btn" data-action="change-owner-pin" id="ownerPwBtn">비밀번호 변경</button>
-      </section>
     </div>
   </section>
 </main>
@@ -683,7 +653,6 @@
     role: 'hq',
     hqTab: 'partners',
     hqAuthed: false,
-    hqPinDefault: true,
     partnerAuthed: {},
     settle: null,
     agencyId: null,
@@ -862,8 +831,8 @@
     var gate = $('hqGate');
     var authed = state.hqAuthed;
     if (gate) gate.innerHTML = authed ? '' : hqGateHtml();
+    $('hqTabbar').hidden = !authed;
     $('hqTabs').hidden = !authed;
-    $('hqSecurityPanel').hidden = !authed;
     if (!authed) {
       $('hqPartnersPane').hidden = true;
       $('hqStoresPane').hidden = true;
@@ -873,31 +842,20 @@
     renderHqTabs();
     renderAgencies();
     renderStores();
-    renderHqSecurity();
   }
 
   function hqGateHtml(){
     return '<div class="gate">' +
       '<h2>본사 관리 잠금</h2>' +
-      '<p class="sec-sub">본사 마스터 비밀번호를 입력하거나, 원클릭 체험으로 바로 들어가 보세요.</p>' +
-      '<div class="field"><label for="hqPin">본사 비밀번호 (4~6자리)</label>' +
-        '<input id="hqPin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="체험 기본 0000"></div>' +
+      '<p class="sec-sub">본사 비밀번호를 입력해 주세요.</p>' +
+      '<div class="field"><label for="hqPin">본사 비밀번호</label>' +
+        '<input id="hqPin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="본사 비밀번호"></div>' +
       '<p class="form-err" id="hqGateErr" role="alert" hidden></p>' +
       '<div class="actions">' +
         '<button type="button" class="btn primary" data-action="hq-login">' + ICO.key + '본사 로그인</button>' +
-        '<button type="button" class="btn soft" data-action="hq-demo">원클릭 체험으로 바로 들어가기</button>' +
       '</div>' +
-      '<p class="hint">파트너·가맹점 명단과 정산 정보는 본사 비밀번호를 아는 사람만 볼 수 있습니다. 비밀번호는 들어간 뒤 아래에서 바꿀 수 있습니다.</p>' +
+      '<p class="hint">파트너·가맹점 명단과 정산 정보는 본사 비밀번호를 아는 사람만 볼 수 있습니다. 비밀번호는 들어간 뒤 “비밀번호 변경”에서 바꿀 수 있습니다.</p>' +
     '</div>';
-  }
-
-  function renderHqSecurity(){
-    var sub = $('hqSecSub');
-    if (sub) {
-      sub.textContent = state.hqPinDefault
-        ? '지금은 체험 기본 비밀번호 0000을 쓰고 있습니다. 바꿔 두면 본사 화면이 잠깁니다.'
-        : '본사 비밀번호가 설정되어 있습니다. 바꿀 때는 현재 비밀번호를 함께 입력하세요.';
-    }
   }
 
   function renderRolebar(){
@@ -998,14 +956,14 @@
           '<div class="meta-line">' + ICO.pin + '<span>' + esc(a.region || '지역 미입력') + ' · 담당 ' + esc(a.manager || '-') + (a.phone ? ' · ' + esc(a.phone) : '') + '</span></div>' +
           (a.memo ? '<div class="meta-line">' + ICO.agency + '<span>' + esc(a.memo) + '</span></div>' : '') +
           '<div class="meta-line">' + ICO.store + '<span>소속 가맹점 ' + a.store_count + '곳 · 운영 ' + a.active_store_count + '곳 · 영업 홈페이지 ' + (a.sales_page_size > 0 ? '자동 생성됨' : '없음') + '</span></div>' +
-          '<div class="meta-line">' + ICO.key + '<span>파트너 로그인 잠금 ' + (a.pin_is_default ? '체험 기본 비밀번호 1234 사용 중' : '비밀번호 설정됨') + '</span></div>' +
+          '<div class="meta-line">' + ICO.key + '<span>파트너 아이디 · ' + esc(a.login_id || '-') + '</span></div>' +
           '<div class="meta-line">' + ICO.store + '<span>이 파트너가 영업한 가맹점 ' + mine.length + '곳 — 이름 옆에서 바로 이관할 수 있습니다.</span></div>' +
           mineHtml +
           '<div class="actions">' +
             '<button type="button" class="btn sm primary" data-action="preview-partner" data-id="' + a.id + '">' + ICO.eye + '영업 홈페이지 보기</button>' +
             '<button type="button" class="btn sm soft" data-action="download-partner" data-id="' + a.id + '">' + ICO.download + 'HTML 저장</button>' +
             '<button type="button" class="btn sm soft" data-action="edit-agency" data-id="' + a.id + '">' + ICO.edit + '수정</button>' +
-            '<button type="button" class="btn sm soft" data-action="reset-partner-pin" data-id="' + a.id + '"' + (a.pin_is_default ? ' disabled' : '') + '>' + ICO.key + '비번 초기화(1234)</button>' +
+            '<button type="button" class="btn sm soft" data-action="reset-partner-pw" data-id="' + a.id + '">' + ICO.key + '비번 재발급</button>' +
             '<button type="button" class="btn sm ' + (on ? 'danger' : 'good') + '" data-action="toggle-agency" data-id="' + a.id + '">' + ICO.power + (on ? '운영 정지' : '운영 재개') + '</button>' +
           '</div>' +
         '</div>' : '') +
@@ -1059,6 +1017,7 @@
       '</div>' +
       (exp ? '<div class="row-panel">' +
           '<div class="meta-line">' + ICO.phone + '<span>' + esc(s.phone || '전화 미입력') + ' · ' + esc(s.region || '지역 미입력') + (s.address ? ' · ' + esc(s.address) : '') + '</span></div>' +
+          '<div class="meta-line">' + ICO.key + '<span>점주 아이디 · ' + esc(s.owner_id || '-') + '</span></div>' +
           ((s.biz_owner || s.biz_number) ? '<div class="meta-line">' + ICO.store + '<span>' + (s.biz_owner ? '대표자 ' + esc(s.biz_owner) : '') + (s.biz_owner && s.biz_number ? ' · ' : '') + (s.biz_number ? '사업자등록번호 ' + esc(s.biz_number) : '') + '</span></div>' : '') +
           (s.tagline ? '<div class="meta-line">' + ICO.store + '<span>' + esc(s.tagline) + '</span></div>' : '') +
           '<div class="meta-line">' + ICO.qr + '<span>업종 템플릿 ' + esc(s.template_name) + ' (' + esc(s.category_name) + ') · 메뉴 ' + s.menu_count + '개 · 대표사진 ' + (s.has_cover ? '있음' : '없음') + '</span></div>' +
@@ -1070,7 +1029,7 @@
             (s.billing_memo ? '<p class="billing-memo">' + esc(s.billing_memo) + '</p>' : '') +
             '<div class="billing-actions">' +
               '<button type="button" class="btn sm soft" data-action="extend-store-expiry" data-id="' + s.id + '"' + dis + '>+ 1년 연장</button>' +
-              '<button type="button" class="btn sm soft" data-action="reset-store-pin" data-id="' + s.id + '"' + dis + '>비번 초기화(1234)</button>' +
+              '<button type="button" class="btn sm soft" data-action="reset-store-pw" data-id="' + s.id + '"' + dis + '>비번 재발급</button>' +
             '</div>' +
           '</div>' +
           note +
@@ -1219,18 +1178,19 @@
     });
   }
 
-  function partnerGateHtml(ag){
+  function partnerGateHtml(){
     return '<div class="gate">' +
-      '<h2>' + esc(ag.name) + ' · 파트너 로그인</h2>' +
-      '<p class="sec-sub">파트너 비밀번호를 입력하거나, 원클릭 체험으로 바로 들어가 보세요.</p>' +
-      '<div class="field"><label for="partnerPin">파트너 비밀번호 (4~6자리)</label>' +
-        '<input id="partnerPin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="체험 기본 1234"></div>' +
+      '<h2>파트너 로그인</h2>' +
+      '<p class="sec-sub">발급받은 파트너 아이디와 비밀번호를 입력해 주세요.</p>' +
+      '<div class="field"><label for="partnerId">파트너 아이디</label>' +
+        '<input id="partnerId" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="12" placeholder="예: pt1234"></div>' +
+      '<div class="field"><label for="partnerPin">비밀번호</label>' +
+        '<input id="partnerPin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="비밀번호"></div>' +
       '<p class="form-err" id="partnerGateErr" role="alert" hidden></p>' +
       '<div class="actions">' +
-        '<button type="button" class="btn primary" data-action="partner-login" data-id="' + ag.id + '">' + ICO.key + '파트너 로그인</button>' +
-        '<button type="button" class="btn soft" data-action="partner-demo" data-id="' + ag.id + '">원클릭 체험으로 바로 들어가기</button>' +
+        '<button type="button" class="btn primary" data-action="partner-login">' + ICO.key + '파트너 로그인</button>' +
       '</div>' +
-      '<p class="hint">내 가맹점 목록·영업 홈페이지는 파트너 비밀번호를 아는 사람만 볼 수 있습니다. 들어간 뒤 아래에서 비밀번호를 바꿀 수 있습니다.</p>' +
+      '<p class="hint">내 가맹점 목록·영업 홈페이지는 파트너 아이디와 비밀번호를 아는 사람만 볼 수 있습니다. 비밀번호는 들어간 뒤 “비밀번호 변경”에서 바꿀 수 있습니다.</p>' +
     '</div>';
   }
 
@@ -1253,7 +1213,7 @@
       return;
     }
     var needGate = ag.status === 'active' && !isPartnerAuthed(ag.id);
-    if (gateEl) gateEl.innerHTML = needGate ? partnerGateHtml(ag) : '';
+    if (gateEl) gateEl.innerHTML = needGate ? partnerGateHtml() : '';
     if (mainEl) mainEl.hidden = needGate;
     if (needGate) return;
     var title = $('partnerTitle'), statusEl = $('partnerStatus'), banner = $('partnerBanner');
@@ -1284,18 +1244,19 @@
   }
 
   // ------------------------------------------------------------------ owner view
-  function gateHtml(s){
+  function gateHtml(){
     return '<div class="gate">' +
-      '<h2>' + esc(s.name) + ' · 점주 로그인</h2>' +
-      '<p class="sec-sub">점주 비밀번호를 입력하거나, 원클릭 체험으로 바로 점주 화면에 들어가 보세요.</p>' +
-      '<div class="field"><label for="ownerPin">점주 비밀번호 (4~6자리)</label>' +
-        '<input id="ownerPin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="기본 1234"></div>' +
+      '<h2>점주 로그인</h2>' +
+      '<p class="sec-sub">발급받은 점주 아이디와 비밀번호를 입력해 주세요.</p>' +
+      '<div class="field"><label for="ownerId">점주 아이디</label>' +
+        '<input id="ownerId" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="12" placeholder="예: st1234"></div>' +
+      '<div class="field"><label for="ownerPin">비밀번호</label>' +
+        '<input id="ownerPin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="비밀번호"></div>' +
       '<p class="form-err" id="gateErr" role="alert" hidden></p>' +
       '<div class="actions">' +
         '<button type="button" class="btn primary" data-action="owner-login">' + ICO.key + '로그인</button>' +
-        '<button type="button" class="btn soft" data-action="owner-demo">원클릭 체험으로 바로 들어가기</button>' +
       '</div>' +
-      '<p class="hint">가맹점을 만들 때 정한 점주 비밀번호를 입력하세요. (처음 기본값 1234 · 원클릭 체험은 비밀번호 없이 점주 화면을 열어 둡니다.)</p>' +
+      '<p class="hint">가맹점을 만들 때 본사·파트너가 발급한 점주 아이디와 비밀번호를 입력하세요. 비밀번호는 로그인 뒤 “비밀번호 변경”에서 바꿀 수 있습니다.</p>' +
     '</div>';
   }
 
@@ -1344,7 +1305,7 @@
     if (!state.owner.authed) {
       stopPolling(); stopRing();
       ov.hidden = true; gate.hidden = false;
-      gate.innerHTML = gateHtml(s);
+      gate.innerHTML = gateHtml();
       return;
     }
     gate.hidden = true; gate.innerHTML = '';
@@ -1786,29 +1747,30 @@
     render();
   }
 
-  function ownerLogin(pin, demo){
-    var s = currentStore();
-    if (!s) return;
-    if (s.effective_status !== 'active') { render(); return; }
+  function ownerLogin(){
     var errEl = $('gateErr');
     function showErr(msg){ if (errEl) { errEl.textContent = msg; errEl.hidden = false; } }
-    if (demo) {
+    if (errEl) { errEl.hidden = true; errEl.textContent = ''; }
+    var loginId = (($('ownerId') && $('ownerId').value) || '').trim();
+    var password = (($('ownerPin') && $('ownerPin').value) || '').trim();
+    if (!loginId) { showErr('점주 아이디를 입력해 주세요.'); var i1 = $('ownerId'); if (i1) i1.focus(); return; }
+    if (!password) { showErr('비밀번호를 입력해 주세요.'); var i2 = $('ownerPin'); if (i2) i2.focus(); return; }
+    api('POST', 'api/owner-login', { login_id: loginId, password: password }).then(function(res){
+      var st = res && res.store;
+      if (!st || !st.id) { showErr('점주 아이디 또는 비밀번호가 맞지 않습니다.'); return; }
+      if (state.storeId !== st.id) {
+        resetOwnerState();
+        state.storeId = st.id;
+      }
       state.owner.authed = true;
-      setOwnerAuthed(s.id, true);
-      loadOwnerDetail(s.id);
-      startOwner(s.id);
-      return;
-    }
-    if (!pin) { showErr('점주 비밀번호를 입력해 주세요.'); var inp = $('ownerPin'); if (inp) inp.focus(); return; }
-    api('POST', 'api/stores/' + s.id + '/owner-login', { pin: pin }).then(function(res){
-      state.owner.authed = true;
-      setOwnerAuthed(s.id, true);
-      state.owner.detail = res.store;
+      setOwnerAuthed(st.id, true);
+      state.owner.detail = st;
+      saveSession();
+      render();
+      startOwner(st.id);
       toast('점주 화면에 들어왔습니다.');
-      startOwner(s.id);
     }).catch(function(e){
-      if (e.data && e.data.paused) { refresh(); return; }
-      showErr(e.message || '로그인하지 못했습니다.');
+      showErr(e.message || '점주 아이디 또는 비밀번호가 맞지 않습니다.');
     });
   }
 
@@ -1821,17 +1783,11 @@
     });
   }
 
-  // ------------------------------------------------------------------ 본사·파트너 잠금
-  function hqLogin(pin, demo){
+  // ------------------------------------------------------------------ 본사·파트너·점주 로그인
+  function hqLogin(pin){
     var errEl = $('hqGateErr');
     function showErr(msg){ if (errEl) { errEl.textContent = msg; errEl.hidden = false; } }
     if (errEl) { errEl.hidden = true; errEl.textContent = ''; }
-    if (demo) {
-      setHqAuthed(true);
-      render();
-      toast('체험 모드로 본사 화면을 열었습니다.');
-      return;
-    }
     if (!pin) { showErr('본사 비밀번호를 입력해 주세요.'); var inp = $('hqPin'); if (inp) inp.focus(); return; }
     api('POST', 'api/hq/login', { pin: pin }).then(function(){
       setHqAuthed(true);
@@ -1840,83 +1796,183 @@
     }).catch(function(e){ showErr(e.message || '본사 비밀번호가 맞지 않습니다.'); });
   }
 
-  function changeHqPin(){
-    var cur = ($('hqCurPin') && $('hqCurPin').value || '').trim();
-    var next = ($('hqNewPin') && $('hqNewPin').value || '').trim();
-    var errEl = $('hqPwErr');
-    function showErr(msg){ if (errEl) { errEl.textContent = msg; errEl.hidden = false; } }
-    if (errEl) { errEl.hidden = true; errEl.textContent = ''; }
-    if (!cur) { showErr('현재 본사 비밀번호를 입력해 주세요.'); return; }
-    if (!/^\d{4,6}$/.test(next)) { showErr('새 비밀번호는 4~6자리 숫자로 입력해 주세요.'); return; }
-    openConfirm({ title: '본사 비밀번호 변경',
-      message: '본사 비밀번호를 새 번호로 바꿀까요?\n다음부터 본사 화면에 들어올 때 새 비밀번호가 필요합니다.',
-      confirmText: '변경',
-      onConfirm: function(){
-        api('POST', 'api/hq/pin', { current_pin: cur, new_pin: next }).then(function(res){
-          state.hqPinDefault = !!(res && res.hq_pin_is_default);
-          if ($('hqCurPin')) $('hqCurPin').value = '';
-          if ($('hqNewPin')) $('hqNewPin').value = '';
-          renderHqSecurity();
-          toast('본사 비밀번호를 변경했습니다.');
-        }).catch(function(e){ showErr(e.message || '본사 비밀번호를 변경하지 못했습니다.'); });
-      } });
-  }
-
-  function partnerLogin(id, pin, demo){
-    var ag = findAgency(id);
-    if (!ag) return;
-    if (ag.status !== 'active') { render(); return; }
+  function partnerLogin(){
     var errEl = $('partnerGateErr');
     function showErr(msg){ if (errEl) { errEl.textContent = msg; errEl.hidden = false; } }
     if (errEl) { errEl.hidden = true; errEl.textContent = ''; }
-    if (demo) {
-      setPartnerAuthed(ag.id, true);
-      renderPartnerView();
-      toast('체험 모드로 파트너 화면을 열었습니다.');
-      return;
-    }
-    if (!pin) { showErr('파트너 비밀번호를 입력해 주세요.'); var inp = $('partnerPin'); if (inp) inp.focus(); return; }
-    api('POST', 'api/agencies/' + ag.id + '/partner-login', { pin: pin }).then(function(){
-      setPartnerAuthed(ag.id, true);
-      renderPartnerView();
+    var loginId = (($('partnerId') && $('partnerId').value) || '').trim();
+    var password = (($('partnerPin') && $('partnerPin').value) || '').trim();
+    if (!loginId) { showErr('파트너 아이디를 입력해 주세요.'); var i1 = $('partnerId'); if (i1) i1.focus(); return; }
+    if (!password) { showErr('비밀번호를 입력해 주세요.'); var i2 = $('partnerPin'); if (i2) i2.focus(); return; }
+    api('POST', 'api/partner-login', { login_id: loginId, password: password }).then(function(res){
+      if (!res || !res.agency_id) { showErr('파트너 아이디 또는 비밀번호가 맞지 않습니다.'); return; }
+      state.agencyId = res.agency_id;
+      setPartnerAuthed(res.agency_id, true);
+      saveSession();
+      render();
       toast('파트너 화면에 들어왔습니다.');
-    }).catch(function(e){ showErr(e.message || '파트너 비밀번호가 맞지 않습니다.'); });
+    }).catch(function(e){ showErr(e.message || '파트너 아이디 또는 비밀번호가 맞지 않습니다.'); });
   }
 
-  function changePartnerPin(){
-    var ag = currentAgency();
-    if (!ag) return;
-    var cur = ($('partnerCurPin') && $('partnerCurPin').value || '').trim();
-    var next = ($('partnerNewPin') && $('partnerNewPin').value || '').trim();
-    var errEl = $('partnerPwErr');
+  // ------------------------------------------------------------------ 비밀번호 변경 모달 (역할별 공용 1개)
+  function openPwModal(kind){
+    kind = (kind === 'partner' || kind === 'owner') ? kind : 'hq';
+    var titles = { hq: '본사 비밀번호 변경', partner: '파트너 비밀번호 변경', owner: '점주 비밀번호 변경' };
+    state.modal = { type: 'pw', kind: kind };
+    openOverlay(
+      '<div class="overlay">' +
+        '<form class="sheet" id="pwForm" novalidate>' +
+          '<div class="sheet-head"><h3>' + titles[kind] + '</h3>' +
+            '<button type="button" class="icon-btn" data-action="close-modal" aria-label="닫기">' + ICO.close + '</button></div>' +
+          '<div class="sheet-body">' +
+            (kind !== 'owner'
+              ? '<div class="field"><label for="pwCur">현재 비밀번호</label>' +
+                  '<input id="pwCur" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="현재 비밀번호"></div>'
+              : '') +
+            '<div class="field"><label for="pwNew">새 비밀번호 (4~6자리)</label>' +
+              '<input id="pwNew" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="새 비밀번호 (4~6자리 숫자)"></div>' +
+            '<p class="form-hint">' + (kind === 'owner'
+              ? '새 비밀번호를 저장하면 다음 로그인부터 적용됩니다.'
+              : '현재 비밀번호를 확인한 뒤 새 번호로 바꿉니다. 다음 로그인부터 새 비밀번호를 사용합니다.') + '</p>' +
+            '<p class="form-err" id="pwErr" role="alert" hidden></p>' +
+          '</div>' +
+          '<div class="sheet-foot">' +
+            '<button type="button" class="btn soft" data-action="close-modal">취소</button>' +
+            '<button type="submit" class="btn primary" id="pwSubmitBtn">변경</button>' +
+          '</div>' +
+        '</form>' +
+      '</div>'
+    );
+  }
+
+  function submitPwForm(form){
+    var m = state.modal;
+    if (!m || m.type !== 'pw') return;
+    var errEl = form.querySelector('#pwErr');
     function showErr(msg){ if (errEl) { errEl.textContent = msg; errEl.hidden = false; } }
     if (errEl) { errEl.hidden = true; errEl.textContent = ''; }
-    if (!cur) { showErr('현재 파트너 비밀번호를 입력해 주세요.'); return; }
+    var cur = form.querySelector('#pwCur') ? form.querySelector('#pwCur').value.trim() : '';
+    var next = form.querySelector('#pwNew') ? form.querySelector('#pwNew').value.trim() : '';
+    if (m.kind !== 'owner' && !cur) {
+      showErr(m.kind === 'hq' ? '현재 본사 비밀번호를 입력해 주세요.' : '현재 파트너 비밀번호를 입력해 주세요.');
+      return;
+    }
     if (!/^\d{4,6}$/.test(next)) { showErr('새 비밀번호는 4~6자리 숫자로 입력해 주세요.'); return; }
-    openConfirm({ title: '파트너 비밀번호 변경',
-      message: ag.name + '의 파트너 비밀번호를 바꿀까요?\n다음부터 이 파트너 화면에 들어올 때 새 비밀번호가 필요합니다.',
-      confirmText: '변경',
+    var btn = form.querySelector('#pwSubmitBtn');
+    var req;
+    if (m.kind === 'hq') {
+      req = api('POST', 'api/hq/pin', { current_pin: cur, new_pin: next });
+    } else if (m.kind === 'partner') {
+      var ag = currentAgency();
+      if (!ag) { showErr('파트너 정보를 확인할 수 없습니다.'); return; }
+      req = api('PATCH', 'api/agencies/' + ag.id, { current_pin: cur, partner_pin: next });
+    } else {
+      var s = currentStore();
+      if (!s) { showErr('가맹점 정보를 확인할 수 없습니다.'); return; }
+      req = api('PATCH', 'api/stores/' + s.id, { owner_pin: next });
+    }
+    if (btn) btn.disabled = true;
+    req.then(function(){
+      var kind = m.kind;
+      closeModal();
+      toast(kind === 'hq' ? '본사 비밀번호를 변경했습니다.' : (kind === 'partner' ? '파트너 비밀번호를 변경했습니다.' : '점주 비밀번호를 변경했습니다.'));
+      return refresh();
+    }).catch(function(e){
+      if (btn) btn.disabled = false;
+      showErr(e.message || '비밀번호를 변경하지 못했습니다.');
+    });
+  }
+
+  // ------------------------------------------------------------------ 계정 발급 안내 모달
+  function copyTextToClipboard(text){
+    function fallback(){
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed'; ta.style.top = '-1000px'; ta.style.left = '-1000px';
+        document.body.appendChild(ta);
+        ta.select();
+        try { ta.setSelectionRange(0, ta.value.length); } catch (e) {}
+        var ok = false;
+        try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+        document.body.removeChild(ta);
+        toast(ok ? '안내 문구를 복사했습니다.' : '복사하지 못했습니다. 아이디와 비밀번호를 직접 적어 주세요.');
+      } catch (e3) {
+        toast('복사하지 못했습니다. 아이디와 비밀번호를 직접 적어 주세요.');
+      }
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function(){ toast('안내 문구를 복사했습니다.'); }, fallback);
+    } else fallback();
+  }
+
+  function openAccountModal(opts){
+    opts = opts || {};
+    var isPartner = opts.kind === 'partner';
+    var title = isPartner ? '파트너 계정이 발급되었습니다' : '점주 계정이 발급되었습니다';
+    var copyText = '[바로웹] ' + opts.name + (isPartner ? ' 파트너 계정' : ' 점주 계정') +
+      '\n아이디: ' + opts.loginId + '\n비밀번호: ' + opts.password;
+    state.modal = { type: 'account', kind: opts.kind, onConfirm: opts.onConfirm || null, copyText: copyText };
+    openOverlay(
+      '<div class="overlay">' +
+        '<div class="sheet acct-sheet" role="dialog" aria-modal="true" aria-label="' + title + '">' +
+          '<div class="sheet-head"><h3>' + title + '</h3>' +
+            '<button type="button" class="icon-btn" data-action="close-modal" aria-label="닫기">' + ICO.close + '</button></div>' +
+          '<div class="sheet-body">' +
+            '<p class="acct-name">' + esc(opts.name) + '</p>' +
+            '<div class="acct-box">' +
+              '<div class="acct-row"><span>' + (isPartner ? '파트너 아이디' : '점주 아이디') + '</span><b id="acctLoginId">' + esc(opts.loginId) + '</b></div>' +
+              '<div class="acct-row"><span>비밀번호</span><b id="acctPassword">' + esc(opts.password) + '</b></div>' +
+            '</div>' +
+            '<p class="acct-warn">' + ICO.warn + '<span>이 비밀번호는 지금만 보입니다. 창을 닫으면 다시 확인할 수 없으니 안내 문구를 복사해 꼭 전달해 주세요.</span></p>' +
+            '<p class="form-hint">아이디와 비밀번호를 받은 사람만 해당 화면에 들어갈 수 있습니다. 비밀번호는 각 화면의 “비밀번호 변경”에서 바꿀 수 있습니다.</p>' +
+          '</div>' +
+          '<div class="sheet-foot acct-foot">' +
+            '<button type="button" class="btn soft" data-action="copy-account" id="acctCopyBtn">안내 문구 복사</button>' +
+            '<button type="button" class="btn primary" data-action="account-ok" id="acctOkBtn">확인</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function resetPartnerPassword(id){
+    var ag = findAgency(id);
+    if (!ag) return;
+    openConfirm({ title: '파트너 비밀번호 재발급',
+      message: ag.name + '의 파트너 비밀번호를 새로 발급할까요?\n새 6자리 비밀번호가 발급되고, 이전 비밀번호는 더 이상 쓸 수 없습니다.',
+      confirmText: '재발급', danger: true,
       onConfirm: function(){
-        api('PATCH', 'api/agencies/' + ag.id, { current_pin: cur, partner_pin: next }).then(function(){
-          if ($('partnerCurPin')) $('partnerCurPin').value = '';
-          if ($('partnerNewPin')) $('partnerNewPin').value = '';
-          toast('파트너 비밀번호를 변경했습니다.');
-          return refresh();
-        }).catch(function(e){ showErr(e.message || '파트너 비밀번호를 변경하지 못했습니다.'); });
+        api('POST', 'api/agencies/' + ag.id + '/reset-password', {}).then(function(res){
+          setPartnerAuthed(ag.id, false);
+          toast(ag.name + '의 파트너 비밀번호를 재발급했습니다.');
+          return refresh().then(function(){
+            openAccountModal({ kind: 'partner', name: ag.name,
+              loginId: (res && res.login_id) || ag.login_id || '',
+              password: (res && res.password) || '' });
+          });
+        }).catch(function(e){ toast(e.message || '비밀번호를 재발급하지 못했습니다.'); });
       } });
   }
 
-  function resetPartnerPin(id){
-    var ag = findAgency(id);
-    if (!ag) return;
-    openConfirm({ title: '파트너 비밀번호 초기화',
-      message: ag.name + '의 파트너 비밀번호를 체험 기본값 1234로 초기화할까요?\n이전 비밀번호는 더 이상 쓸 수 없습니다.',
-      confirmText: '1234로 초기화', danger: true,
+  function resetStorePassword(id){
+    var s = findStore(id);
+    if (!s) return;
+    openConfirm({ title: '점주 비밀번호 재발급',
+      message: s.name + '의 점주 비밀번호를 새로 발급할까요?\n새 6자리 비밀번호가 발급되고, 이전 비밀번호는 더 이상 쓸 수 없습니다.',
+      confirmText: '재발급', danger: true,
       onConfirm: function(){
-        api('PATCH', 'api/agencies/' + ag.id, { partner_pin: '1234', reset_partner_pin: true }).then(function(){
-          toast(ag.name + '의 파트너 비밀번호를 1234로 초기화했습니다.');
-          return refresh();
-        }).catch(function(e){ toast(e.message || '비밀번호를 초기화하지 못했습니다.'); });
+        api('POST', 'api/stores/' + s.id + '/reset-password', {}).then(function(res){
+          setOwnerAuthed(s.id, false);
+          if (state.storeId === s.id) { state.owner.authed = false; state.owner.detail = null; }
+          toast(s.name + '의 점주 비밀번호를 재발급했습니다.');
+          return refresh().then(function(){
+            openAccountModal({ kind: 'owner', name: s.name,
+              loginId: (res && res.login_id) || s.owner_id || '',
+              password: (res && res.password) || '' });
+          });
+        }).catch(function(e){ toast(e.message || '비밀번호를 재발급하지 못했습니다.'); });
       } });
   }
 
@@ -2487,7 +2543,12 @@
           '<div class="sheet-head"><h3>' + (agency ? '파트너 수정' : '파트너 생성') + '</h3>' +
             '<button type="button" class="icon-btn" data-action="close-modal" aria-label="닫기">' + ICO.close + '</button></div>' +
           '<div class="sheet-body">' +
-            '<p class="form-hint" style="margin-top:2px">저장하면 지역 사장님 대상 <b>영업용 홈페이지</b>(제작 대행 소개·문의)가 자동으로 만들어집니다.</p>' +
+            '<p class="form-hint" style="margin-top:2px">저장하면 지역 사장님 대상 <b>영업용 홈페이지</b>(제작 대행 소개·문의)가 자동으로 만들어집니다.' +
+              (agency ? '' : ' 파트너 아이디와 6자리 비밀번호도 함께 발급되어 저장 직후 화면에 보여집니다.') + '</p>' +
+            (agency
+              ? '<div class="field"><span class="field-label">파트너 아이디</span>' +
+                  '<div class="readonly-box" id="ag-loginIdBox"><span>' + esc(agency.login_id || '-') + '</span><small>로그인 아이디 · 비밀번호는 목록의 ‘비번 재발급’</small></div></div>'
+              : '') +
             fieldHtml('ag-name', '파트너 이름', '<input id="ag-name" name="name" type="text" maxlength="60" autocomplete="off" placeholder="예: 서산 1지점" value="' + esc(a.name) + '">', true) +
             '<div class="field"><span class="field-label" id="ag-regionLabel">담당 지역</span>' +
               '<div class="reg-picker" id="regionPickerBox" aria-labelledby="ag-regionLabel">' + regionPickerInnerHtml(state.modal) + '</div>' +
@@ -2626,7 +2687,10 @@
             fieldHtml('st-desc', '소개 문구', '<textarea id="st-desc" name="description" maxlength="300" placeholder="비우면 고른 업종의 기본 문구로 자동 생성">' + esc(s.description) + '</textarea>') +
             fieldHtml('st-hours', '운영시간', '<input id="st-hours" name="hours" type="text" maxlength="60" autocomplete="off" placeholder="예: 매일 10:00~21:00" value="' + esc(s.hours) + '">') +
             fieldHtml('st-price', '가격·요금 안내', '<input id="st-price" name="price_note" type="text" maxlength="160" autocomplete="off" placeholder="예: 모든 가격 부가세 포함" value="' + esc(s.price_note) + '">') +
-            fieldHtml('st-pin', '점주 비밀번호 (4~6자리 숫자)', '<input id="st-pin" name="owner_pin" type="text" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="비우면 기본 1234">') +
+            (store
+              ? '<div class="field"><span class="field-label">점주 아이디</span>' +
+                  '<div class="readonly-box" id="st-ownerIdBox"><span>' + esc(s.owner_id || store.owner_id || '-') + '</span><small>비밀번호는 목록의 ‘비번 재발급’에서 새로 발급</small></div></div>'
+              : '<p class="form-hint">저장하면 점주 아이디와 6자리 비밀번호가 자동으로 발급되어 화면에 보여집니다. 안내 문구를 복사해 점주에게 전달하세요.</p>') +
             '<div class="field"><span class="field-label">구매·만료 관리</span>' +
               '<div class="grid2">' +
                 fieldHtml('st-purchased', '구매(개통)일', '<input id="st-purchased" name="purchased_at" type="date" value="' + esc(s.purchased_at || '') + '">') +
@@ -3185,19 +3249,22 @@
     } else if (action === 'reload-settle') {
       loadSettlement(true);
     } else if (action === 'hq-login') {
-      hqLogin(($('hqPin') && $('hqPin').value || '').trim(), false);
-    } else if (action === 'hq-demo') {
-      hqLogin('', true);
-    } else if (action === 'change-hq-pin') {
-      changeHqPin();
+      hqLogin(($('hqPin') && $('hqPin').value || '').trim());
     } else if (action === 'partner-login') {
-      partnerLogin(id, ($('partnerPin') && $('partnerPin').value || '').trim(), false);
-    } else if (action === 'partner-demo') {
-      partnerLogin(id, '', true);
-    } else if (action === 'change-partner-pin') {
-      changePartnerPin();
-    } else if (action === 'reset-partner-pin') {
-      resetPartnerPin(id);
+      partnerLogin();
+    } else if (action === 'reset-partner-pw') {
+      resetPartnerPassword(id);
+    } else if (action === 'open-pw-modal') {
+      openPwModal(el.getAttribute('data-kind'));
+    } else if (action === 'copy-account') {
+      var copyTxt = (state.modal && state.modal.type === 'account' && state.modal.copyText) || '';
+      if (copyTxt) copyTextToClipboard(copyTxt);
+    } else if (action === 'account-ok') {
+      var acctCb = state.modal && state.modal.type === 'account' ? state.modal.onConfirm : null;
+      closeModal();
+      if (typeof acctCb === 'function') acctCb();
+    } else if (action === 'reset-store-pw') {
+      resetStorePassword(id);
     } else if (action === 'complete-order') {
       completeOrder(id);
     } else if (action === 'cancel-order') {
@@ -3340,28 +3407,7 @@
           onConfirm: function(){ patchStoreFields(exs.id, { expires_at: nextExp2 }, exs.name + '의 만료일을 ' + nextExp2 + '(으)로 1년 연장했습니다.'); } });
       }
     } else if (action === 'reset-store-pin') {
-      var rs = findStore(id);
-      if (rs) openConfirm({ title: '점주 비밀번호 초기화', message: rs.name + '의 점주 비밀번호를 기본값 1234로 초기화할까요?\n이전 비밀번호는 더 이상 사용할 수 없습니다.', confirmText: '1234로 초기화', danger: true,
-        onConfirm: function(){ patchStoreFields(rs.id, { owner_pin: '1234' }, rs.name + '의 점주 비밀번호를 1234로 초기화했습니다.'); } });
-    } else if (action === 'change-owner-pin') {
-      var ops = currentStore();
-      if (!ops) return;
-      var pinInp = $('ownerNewPin');
-      var pinErr = $('ownerPwErr');
-      var newPin = pinInp ? pinInp.value.trim() : '';
-      if (pinErr) { pinErr.hidden = true; pinErr.textContent = ''; }
-      if (!/^\d{4,6}$/.test(newPin)) {
-        if (pinErr) { pinErr.textContent = '새 비밀번호는 4~6자리 숫자로 입력해 주세요.'; pinErr.hidden = false; }
-        if (pinInp) pinInp.focus();
-        return;
-      }
-      openConfirm({ title: '점주 비밀번호 변경', message: '점주 비밀번호를 새 번호로 변경할까요?\n다음 로그인부터 새 비밀번호를 사용합니다.', confirmText: '변경',
-        onConfirm: function(){
-          api('PATCH', 'api/stores/' + ops.id, { owner_pin: newPin }).then(function(){
-            if (pinInp) pinInp.value = '';
-            toast('점주 비밀번호를 변경했습니다. 다음 로그인부터 새 비밀번호를 사용합니다.');
-          }).catch(function(e){ if (pinErr) { pinErr.textContent = e.message || '비밀번호를 변경하지 못했습니다.'; pinErr.hidden = false; } });
-        } });
+      resetStorePassword(id);
     } else if (action === 'pick-cat') {
       var cat = el.getAttribute('data-cat');
       var form = el.closest('form');
@@ -3412,10 +3458,7 @@
         toast((state.preview.kind === 'partner' ? '영업 홈페이지 HTML' : '홈페이지 HTML') + ' 파일을 저장했습니다.');
       }
     } else if (action === 'owner-login') {
-      var pinEl = $('ownerPin');
-      ownerLogin(pinEl ? pinEl.value.trim() : '', false);
-    } else if (action === 'owner-demo') {
-      ownerLogin('', true);
+      ownerLogin();
     } else if (action === 'test-order') {
       createTestOrder();
     } else if (action === 'confirm-order') {
@@ -3520,6 +3563,11 @@
   document.addEventListener('submit', function(e){
     var form = e.target;
     if (!form) return;
+    if (form.id === 'pwForm') {
+      e.preventDefault();
+      submitPwForm(form);
+      return;
+    }
     if (form.id === 'agencyForm' || form.id === 'storeForm' || form.id === 'menuForm') {
       e.preventDefault();
       if (state.busy) return;
@@ -3548,6 +3596,14 @@
           closeModal();
           toast(isEditA ? '파트너 정보를 저장하고 영업 홈페이지를 다시 만들었습니다.' : '파트너를 생성했습니다. 영업 홈페이지도 자동으로 만들어졌습니다.');
           return refresh().then(function(){
+            if (!isEditA && res && res.credentials && res.agency) {
+              var newAg = res.agency;
+              var credAg = res.credentials;
+              openAccountModal({ kind: 'partner', name: newAg.name,
+                loginId: credAg.login_id, password: credAg.password,
+                onConfirm: function(){ if (newAg && newAg.id) return openPartnerPreview(newAg); } });
+              return;
+            }
             if (res && res.agency && res.agency.id) return openPartnerPreview(res.agency);
           });
         }).catch(function(err){
@@ -3582,8 +3638,6 @@
           price_note: String(fd.get('price_note') || '').trim(),
           cover_image: state.modal && state.modal.cover !== undefined ? state.modal.cover : ''
         };
-        var pinVal = String(fd.get('owner_pin') || '').trim();
-        if (pinVal) payloadS.owner_pin = pinVal;
         if (state.role === 'partner') payloadS.actor_agency_id = state.agencyId;
         else { var av = String(fd.get('agency_id') || ''); payloadS.agency_id = av ? Number(av) : null; }
         var btnS = form.querySelector('#submitBtn');
@@ -3591,7 +3645,17 @@
         api(isEditS ? 'PATCH' : 'POST', isEditS ? ('api/stores/' + state.modal.id) : 'api/stores', payloadS).then(function(res){
           closeModal();
           toast(isEditS ? '가맹점을 저장하고 홈페이지를 다시 만들었습니다. 홈페이지를 바로 엽니다.' : '가맹점을 생성했습니다. 방금 만든 홈페이지를 바로 엽니다.');
-          return refresh().then(function(){ if (res && res.store) return openPreview(res.store); });
+          return refresh().then(function(){
+            if (!isEditS && res && res.credentials && res.store) {
+              var newSt = res.store;
+              var credSt = res.credentials;
+              openAccountModal({ kind: 'owner', name: newSt.name,
+                loginId: credSt.login_id, password: credSt.password,
+                onConfirm: function(){ if (newSt) return openPreview(newSt); } });
+              return;
+            }
+            if (res && res.store) return openPreview(res.store);
+          });
         }).catch(function(err){
           showErr(err.message || '저장하지 못했습니다.');
           if (btnS) btnS.disabled = false;
@@ -3633,17 +3697,17 @@
       else if ($('modalRoot').innerHTML) closeModal();
       return;
     }
-    if (e.key === 'Enter' && e.target && e.target.id === 'ownerPin') {
+    if (e.key === 'Enter' && e.target && (e.target.id === 'ownerPin' || e.target.id === 'ownerId')) {
       e.preventDefault();
-      ownerLogin(String(e.target.value || '').trim(), false);
+      ownerLogin();
     }
     if (e.key === 'Enter' && e.target && e.target.id === 'hqPin') {
       e.preventDefault();
-      hqLogin(String(e.target.value || '').trim(), false);
+      hqLogin(String(e.target.value || '').trim());
     }
-    if (e.key === 'Enter' && e.target && e.target.id === 'partnerPin') {
+    if (e.key === 'Enter' && e.target && (e.target.id === 'partnerPin' || e.target.id === 'partnerId')) {
       e.preventDefault();
-      partnerLogin(state.agencyId, String(e.target.value || '').trim(), false);
+      partnerLogin();
     }
   });
 
@@ -3675,11 +3739,21 @@
   });
 
   // ------------------------------------------------------------------ boot
-  function loadSecurity(){
-    return api('GET', 'api/security').then(function(d){
-      state.hqPinDefault = !!(d && d.hq_pin_is_default);
-      if (state.role === 'hq' && state.hqAuthed) renderHqSecurity();
-    }).catch(function(){});
+  function readQuery(){
+    var out = {};
+    try {
+      var s = String(location.search || '').replace(/^\?/, '');
+      if (!s) return out;
+      var parts = s.split('&');
+      for (var i = 0; i < parts.length; i++) {
+        if (!parts[i]) continue;
+        var kv = parts[i].split('=');
+        var k = decodeURIComponent(kv[0] || '');
+        var v = decodeURIComponent(kv.slice(1).join('=') || '');
+        if (k) out[k] = v;
+      }
+    } catch (e) {}
+    return out;
   }
 
   function boot(){
@@ -3695,7 +3769,13 @@
       if (savedStore) state.storeId = savedStore;
       state.hqAuthed = isHqAuthed();
     } catch (e) {}
-    loadSecurity();
+    // 역할별 QR 주소(?role=hq|partner|store&aid=..&sid=..)는 세션 저장값보다 우선한다.
+    var qs = readQuery();
+    if (qs.role === 'hq' || qs.role === 'partner' || qs.role === 'store') state.role = qs.role;
+    var qAid = Number(qs.aid);
+    if (qAid) state.agencyId = qAid;
+    var qSid = Number(qs.sid);
+    if (qSid) state.storeId = qSid;
     refresh().then(function(){
       if (state.role === 'store') {
         var s = currentStore();
@@ -3705,7 +3785,6 @@
           startOwner(s.id);
         }
       }
-      if (state.role === 'hq') renderHqSecurity();
     });
     document.addEventListener('visibilitychange', function(){
       if (!document.hidden) refresh();

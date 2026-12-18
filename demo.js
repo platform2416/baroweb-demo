@@ -117,7 +117,7 @@
         extra_fee: DEFAULT_DELIVERY.extra_fee, max_radius_km: DEFAULT_DELIVERY.max_km,
         reserve_slots: DEFAULT_SLOTS, callout_fee: DEFAULT_CALLOUT, callout_area: '',
         custom_domain: '', billing_memo: '', biz_owner: '', biz_number: '',
-        owner_pin: '1234', purchased_at: purchased, expires_at: addYear(purchased),
+        owner_id: '', owner_pin: '1234', purchased_at: purchased, expires_at: addYear(purchased),
         company: '', created_at: now, updated_at: now
       };
     };
@@ -131,18 +131,19 @@
       {
         id: 1, name: '한빛파트너', region: '서울 강남·서초', manager: '이한빛', phone: '010-0000-1001',
         memo: '강남·서초 지역 담당 파트너 (시연용 가상 데이터)', cover_image: '', logo_image: '',
-        theme: 'blue', partner_pin: '1234', status: 'active', created_at: now, updated_at: now
+        theme: 'blue', login_id: 'pt1001', partner_pin: '111111', status: 'active', created_at: now, updated_at: now
       },
       {
         id: 2, name: '새봄파트너', region: '경기 성남·분당', manager: '박새봄', phone: '010-0000-1002',
         memo: '성남·분당 지역 담당 파트너 (시연용 가상 데이터)', cover_image: '', logo_image: '',
-        theme: 'emerald', partner_pin: '1234', status: 'active', created_at: now, updated_at: now
+        theme: 'emerald', login_id: 'pt1002', partner_pin: '222222', status: 'active', created_at: now, updated_at: now
       }
     ];
 
     var stores = [
       store({
         id: 1, name: '청담분식', industry: '한식·분식', template: 'korean', agency_id: 1, status: 'active',
+        owner_id: 'st1001', owner_pin: '111111',
         phone: '010-0000-2001', region: '서울 강남구 청담동', address: '서울 강남구 청담동 00-0 1층',
         tagline: '매일 아침 직접 끓이는 국물, 청담동 점심',
         description: '떡볶이·김밥·라볶이를 매일 아침 직접 만들어 내는 동네 분식집입니다.',
@@ -162,6 +163,7 @@
       }),
       store({
         id: 2, name: '다온헤어', industry: '미용·헤어', template: 'hair', agency_id: 1, status: 'active',
+        owner_id: 'st1002', owner_pin: '222222',
         phone: '010-0000-2002', region: '서울 서초구 반포동', address: '서울 서초구 반포대로 00, 2층',
         tagline: '차분하게, 오래 가는 스타일',
         description: '1:1 예약제로 운영합니다. 상담 후 시술을 시작합니다.',
@@ -178,6 +180,7 @@
       }),
       store({
         id: 3, name: '수도브라더스 설비', industry: '하수구·배관', template: 'pipe', agency_id: 2, status: 'active',
+        owner_id: 'st1003', owner_pin: '333333',
         phone: '010-0000-2003', region: '경기 성남시 분당구', address: '경기 성남시 분당구 판교로 00',
         tagline: '막힌 하수구·싱크대, 30분 내 출동',
         description: '못 뚫으면 출장비 0원. 작업 전 정확한 견적을 먼저 안내드립니다.',
@@ -193,6 +196,7 @@
       }),
       store({
         id: 4, name: '정성세차', industry: '자동차·세차', template: 'carwash', agency_id: null, status: 'active',
+        owner_id: 'st1004', owner_pin: '444444',
         phone: '010-0000-2004', region: '서울 송파구', address: '서울 송파구 올림픽로 00',
         tagline: '손세차 한 대를 40분, 끝까지 정성으로',
         description: '본사 직영 매장입니다. 예약제로 대기 없이 이용하실 수 있습니다.',
@@ -261,6 +265,63 @@
   }
   var resetReq = /[?&]reset=1/.test(location.search || '');
   DB = (!resetReq && loadDb()) || seed();
+
+  /* ------------------------------------------------ 아이디·비밀번호 발급 도우미 */
+  function randInt(n) { return Math.floor(Math.random() * n); }
+  function genPassword() {
+    var s = String(randInt(1000000));
+    while (s.length < 6) s = '0' + s;
+    return s;
+  }
+  function genLoginId(prefix, field) {
+    var used = {};
+    var i;
+    for (i = 0; i < DB.agencies.length; i++) {
+      if (DB.agencies[i].login_id) used[String(DB.agencies[i].login_id).toLowerCase()] = true;
+    }
+    for (i = 0; i < DB.stores.length; i++) {
+      if (DB.stores[i].owner_id) used[String(DB.stores[i].owner_id).toLowerCase()] = true;
+    }
+    for (var t = 0; t < 3000; t++) {
+      var code = prefix + ('0000' + randInt(10000)).slice(-4);
+      if (!used[code]) return code;
+    }
+    for (var k = 0; k < 10000; k++) {
+      var c2 = prefix + ('0000' + k).slice(-4);
+      if (!used[c2]) return c2;
+    }
+    return prefix + '9999';
+  }
+  /* 시연 샘플 고정 계정 */
+  var PARTNER_SEED_CREDS = { 1: ['pt1001', '111111'], 2: ['pt1002', '222222'] };
+  var STORE_SEED_CREDS = { 1: ['st1001', '111111'], 2: ['st1002', '222222'], 3: ['st1003', '333333'], 4: ['st1004', '444444'] };
+  /* 예전 localStorage DB 로 열어도 빈 login_id/owner_id 를 샘플 고정 계정으로 채운다. */
+  function migrateDb() {
+    var i;
+    for (i = 0; i < DB.agencies.length; i++) {
+      var a = DB.agencies[i];
+      if (!a.login_id) {
+        var pc = PARTNER_SEED_CREDS[a.id];
+        if (pc) { a.login_id = pc[0]; a.partner_pin = pc[1]; }
+        else {
+          a.login_id = genLoginId('pt', 'login_id');
+          if (!/^\d{4,6}$/.test(String(a.partner_pin || ''))) a.partner_pin = genPassword();
+        }
+      }
+    }
+    for (i = 0; i < DB.stores.length; i++) {
+      var s = DB.stores[i];
+      if (!s.owner_id) {
+        var sc = STORE_SEED_CREDS[s.id];
+        if (sc) { s.owner_id = sc[0]; s.owner_pin = sc[1]; }
+        else {
+          s.owner_id = genLoginId('st', 'owner_id');
+          if (!/^\d{4,6}$/.test(String(s.owner_pin || ''))) s.owner_pin = genPassword();
+        }
+      }
+    }
+  }
+  migrateDb();
   saveDb();
 
   /* ----------------------------------------------------------- serializers */
@@ -293,7 +354,7 @@
       memo: a.memo || '', cover_image: a.cover_image || '', logo_image: a.logo_image || '',
       theme: a.theme || 'blue', has_cover: !!a.cover_image, has_logo: !!a.logo_image,
       status: a.status, store_count: total, active_store_count: active,
-      pin_is_default: (a.partner_pin || '1234') === '1234',
+      login_id: a.login_id || '',
       sales_page_size: 18000 + (a.name || '').length * 40,
       created_at: a.created_at, updated_at: a.updated_at
     };
@@ -304,7 +365,7 @@
     var eff = effective(s, ag);
     var menu = s.menu || [];
     return {
-      id: s.id, name: s.name, industry: s.industry || '', template: s.template,
+      id: s.id, name: s.name, owner_id: s.owner_id || '', industry: s.industry || '', template: s.template,
       template_name: tpl.name, category: tpl.category, category_name: tpl.category_name,
       biz_type: tpl.biz_type || 'delivery', biz_label: tpl.biz_label || '',
       agency_id: s.agency_id === undefined ? null : s.agency_id,
@@ -542,16 +603,19 @@
       var errA = storeAgencyDecor(body, decor);
       if (errA) return fail(errA, 400);
       var now = nowStr();
+      var loginId = genLoginId('pt', 'login_id');
+      var agPass = genPassword();
       var ag = {
         id: ++DB.seq.agency, name: name, region: str(body.region), manager: str(body.manager),
         phone: str(body.phone), memo: str(body.memo),
         cover_image: decor.cover_image || '', logo_image: decor.logo_image || '', theme: decor.theme || 'blue',
-        partner_pin: '1234', status: 'active', created_at: now, updated_at: now
+        login_id: loginId, partner_pin: agPass, status: 'active', created_at: now, updated_at: now
       };
       DB.agencies.push(ag); saveDb();
       var pub = agencyPublic(ag, 0, 0);
       pub.page = { title: ag.name + ' | 파트너 영업 홈페이지', status: 'active', bytes: 18000, filename: ag.name + '-영업홈페이지.html' };
-      return ok({ ok: true, agency: pub, partner: pub, page: pub.page }, 201);
+      return ok({ ok: true, agency: pub, partner: pub, page: pub.page,
+                  credentials: { login_id: loginId, password: agPass } }, 201);
     }
     function storeAgencyDecor(b, out) {
       if ('cover_image' in b || true) {
@@ -600,7 +664,7 @@
       if ('partner_pin' in body) {
         var npin = str(body.partner_pin);
         if (!/^\d{4,6}$/.test(npin)) return fail('파트너 비밀번호는 4~6자리 숫자로 입력해 주세요.', 400);
-        if (!body.reset_partner_pin && str(body.current_pin) !== (target.partner_pin || '1234')) {
+        if (str(body.current_pin) === '' || str(body.current_pin) !== str(target.partner_pin)) {
           return { status: 200, data: { ok: false, wrong_pin: true, message: '현재 파트너 비밀번호가 맞지 않습니다.' } };
         }
         upd.partner_pin = npin;
@@ -619,16 +683,36 @@
       return ok({ ok: true, agency: payload, partner: payload });
     }
 
-    if ((m = /^api\/(?:agencies|partners)\/(\d+)\/partner-login$/.exec(path)) && method === 'POST') {
-      var agp = findAgency(Number(m[1]));
-      if (!agp) return fail('파트너를 찾을 수 없습니다.', 404);
+    if (path === 'api/partner-login' && method === 'POST') {
+      var lid = str(body.login_id).toLowerCase();
+      var lpw = str(body.password);
+      var agp = null;
+      for (var pli = 0; pli < DB.agencies.length; pli++) {
+        if (lid && String(DB.agencies[pli].login_id || '').toLowerCase() === lid) { agp = DB.agencies[pli]; break; }
+      }
+      if (!agp || !lpw || lpw !== str(agp.partner_pin)) {
+        return { status: 200, data: { ok: false, wrong_pin: true, message: '파트너 아이디 또는 비밀번호가 맞지 않습니다.' } };
+      }
       if (agp.status === 'paused') {
         return fail('운영이 일시 중지된 파트너는 파트너 화면에 들어갈 수 없습니다.', 409, { paused: true });
       }
-      if (!str(body.pin) || str(body.pin) !== (agp.partner_pin || '1234')) {
-        return { status: 200, data: { ok: false, wrong_pin: true, message: '파트너 비밀번호가 맞지 않습니다.' } };
+      var pTotal = 0, pActive = 0;
+      for (var psi = 0; psi < DB.stores.length; psi++) {
+        if (DB.stores[psi].agency_id !== agp.id) continue;
+        pTotal++;
+        if (agp.status === 'active' && DB.stores[psi].status !== 'paused') pActive++;
       }
-      return ok({ ok: true, agency_id: agp.id });
+      return ok({ ok: true, agency_id: agp.id, agency: agencyPublic(agp, pTotal, pActive) });
+    }
+
+    if ((m = /^api\/(?:agencies|partners)\/(\d+)\/reset-password$/.exec(path)) && method === 'POST') {
+      var agr = findAgency(Number(m[1]));
+      if (!agr) return fail('파트너를 찾을 수 없습니다.', 404);
+      var agrPass = genPassword();
+      agr.partner_pin = agrPass;
+      agr.updated_at = nowStr();
+      saveDb();
+      return ok({ ok: true, login_id: agr.login_id || '', password: agrPass });
     }
 
     if ((m = /^api\/(?:agencies|partners)\/(\d+)\/preview$/.exec(path)) && method === 'GET') {
@@ -700,16 +784,30 @@
                    template: sp.template, paused_by: '', filename: fn, kind: 'store' });
     }
 
-    if ((m = /^api\/stores\/(\d+)\/owner-login$/.exec(path)) && method === 'POST') {
-      var so = findStore(Number(m[1]));
-      if (!so) return fail('가맹점을 찾을 수 없습니다.', 404);
+    if ((m = /^api\/stores\/(\d+)\/reset-password$/.exec(path)) && method === 'POST') {
+      var srp = findStore(Number(m[1]));
+      if (!srp) return fail('가맹점을 찾을 수 없습니다.', 404);
+      var srpPass = genPassword();
+      srp.owner_pin = srpPass;
+      srp.updated_at = nowStr();
+      saveDb();
+      return ok({ ok: true, login_id: srp.owner_id || '', password: srpPass });
+    }
+
+    if (path === 'api/owner-login' && method === 'POST') {
+      var olid = str(body.login_id).toLowerCase();
+      var olpw = str(body.password);
+      var so = null;
+      for (var oli = 0; oli < DB.stores.length; oli++) {
+        if (olid && String(DB.stores[oli].owner_id || '').toLowerCase() === olid) { so = DB.stores[oli]; break; }
+      }
+      if (!so || !olpw || olpw !== str(so.owner_pin)) {
+        return { status: 200, data: { ok: false, wrong_pin: true, message: '점주 아이디 또는 비밀번호가 맞지 않습니다.' } };
+      }
       var ago = so.agency_id ? findAgency(so.agency_id) : null;
       var effo = effective(so, ago);
       if (effo[0] === 'paused') {
         return fail('운영이 일시 중지된 가맹점은 점주 화면에 들어갈 수 없습니다.', 409, { paused: true, paused_by: effo[1] });
-      }
-      if (!str(body.pin) || str(body.pin) !== (so.owner_pin || '1234')) {
-        return { status: 200, data: { ok: false, wrong_pin: true, message: '점주 비밀번호가 맞지 않습니다.' } };
       }
       return ok({ ok: true, store: storeDetail(so) });
     }
@@ -806,8 +904,8 @@
     if (status !== 'active' && status !== 'paused') return fail('운영 상태는 active 또는 paused 여야 합니다.', 400);
 
     var menu = (Array.isArray(body.menu) && body.menu.length) ? normMenu(body.menu) : normMenu((DATA.menus && DATA.menus[template]) || []);
-    var pin = str(body.owner_pin) || '1234';
-    if (!/^\d{4,6}$/.test(pin)) return fail('점주 비밀번호는 4~6자리 숫자로 입력해 주세요.', 400);
+    var ownerId = genLoginId('st', 'owner_id');
+    var ownerPass = genPassword();
     var purchased = str(body.purchased_at) || todayIso();
     if (!validDate(purchased)) return fail('구매(개통)일은 YYYY-MM-DD 형식으로 입력해 주세요.', 400);
     var expires = str(body.expires_at) || addYear(purchased);
@@ -844,7 +942,7 @@
       purchased_at: purchased, expires_at: expires, custom_domain: str(body.custom_domain),
       sale_price: toInt(body.sale_price) || 0, domain_cost: toInt(body.domain_cost) || 0,
       billing_memo: str(body.billing_memo), biz_owner: str(body.biz_owner), biz_number: str(body.biz_number),
-      owner_pin: pin, created_at: now, updated_at: now
+      owner_id: ownerId, owner_pin: ownerPass, created_at: now, updated_at: now
     };
     var errS = storeExtras(body, rec);
     if (errS) return fail(errS, 400);
@@ -852,7 +950,8 @@
       return fail('최대 배달 거리는 기본 배달 반경보다 크거나 같아야 합니다.', 400);
     }
     DB.stores.push(rec); saveDb();
-    return ok({ ok: true, store: storePublic(rec), page: pageBrief(rec) }, 201);
+    return ok({ ok: true, store: storePublic(rec), page: pageBrief(rec),
+                credentials: { login_id: ownerId, password: ownerPass } }, 201);
   }
 
   function updateStore(s, body) {
