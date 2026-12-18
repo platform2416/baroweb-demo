@@ -1239,6 +1239,14 @@
   ].join('\n');
 
   function storePage(s) {
+    var assetBase = './';
+    try {
+      var p = location.pathname || '';
+      if (window.frameElement && window.parent && window.parent !== window && window.parent.location) {
+        p = window.parent.location.pathname || p;
+      }
+      if (/\/(hq|partner|store|guest)\/$/.test(p)) assetBase = '../';
+    } catch (e) {}
     var tpl = TPL[s.template] || DATA.templates[0] || { accent: '#2563eb', biz_type: 'delivery' };
     var accent = tpl.accent || '#2563eb';
     var biz = tpl.biz_type || 'delivery';
@@ -1249,8 +1257,8 @@
     html.push('<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">');
     html.push('<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">');
     html.push('<title>' + esc(s.name) + '</title>');
-    html.push('<script src="./demo-data.js"><\/script>');
-    html.push('<script src="./demo.js"><\/script>');
+    html.push('<script src="' + assetBase + 'demo-data.js"><\/script>');
+    html.push('<script src="' + assetBase + 'demo.js"><\/script>');
     html.push('<style>' + PAGE_CSS.replace('%%ACCENT%%', accent) + '</style></head><body>');
 
     html.push('<header class="head"><div class="wrap head-in">');
@@ -1462,6 +1470,8 @@
   /* ----------------------------------------------------------- 외부 도우미 */
   function baseDir() {
     var p = location.pathname;
+    // 역할 폴더(/baroweb-demo/hq/ 등)에서는 손님 화면 view.html 이 상위(루트)에 있다.
+    if (/\/(hq|partner|store|guest)\/$/.test(p)) p = p.replace(/(hq|partner|store|guest)\/$/, '');
     return p.slice(0, p.lastIndexOf('/') + 1);
   }
   window.BW_DEMO_URL = function (id) {

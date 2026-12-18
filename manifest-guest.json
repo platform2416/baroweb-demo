@@ -1,0 +1,24 @@
+{
+  "id": "/baroweb-demo/guest/",
+  "name": "바로웹 고객",
+  "short_name": "바로웹 고객",
+  "start_url": "/baroweb-demo/guest/",
+  "scope": "/baroweb-demo/guest/",
+  "display": "standalone",
+  "background_color": "#0d0f13",
+  "theme_color": "#0d0f13",
+  "icons": [
+    {
+      "src": "./icon-guest-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-guest-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

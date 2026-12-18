@@ -8,10 +8,10 @@
 <script src="./demo.js"></script>
 <meta name="theme-color" content="#0d0f13">
 <link rel="manifest" href="./manifest.json">
-<script>(function(){var m=/[?&]role=(hq|partner|store)/.exec(location.search||'');if(m){var l=document.querySelector('link[rel="manifest"]');if(l)l.setAttribute('href','./manifest-'+m[1]+'.json');}})();</script>
 <link rel="icon" type="image/png" href="./icon-192.png">
-<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
 <title>바로웹</title>
+<script>(function(){var m=/[?&]role=(hq|partner|store)/.exec(location.search||'');if(m){var l=document.querySelector('link[rel="manifest"]');if(l)l.setAttribute('href','./'+m[1]+'/manifest.json');var r=document.querySelector('link[rel="icon"]');if(r)r.setAttribute('href','./icon-'+m[1]+'-192.png');var a=document.querySelector('link[rel="apple-touch-icon"]');if(a)a.setAttribute('href','./icon-'+m[1]+'-192.png');}})();</script>
 <script>if('serviceWorker' in navigator && location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(function(){});</script>
 <style>
   :root{
@@ -697,13 +697,35 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 3400);
   }
+  // 로그인 아이디는 입력할 때마다 임시 저장한다. (카톡 등 다른 앱에서 비밀번호를 확인하고
+  // 돌아와 화면이 다시 그려져도 입력해 둔 아이디가 사라지지 않게)
+  var DRAFT_PARTNER_KEY = 'baroweb_draft_partner_id';
+  var DRAFT_OWNER_KEY = 'baroweb_draft_owner_id';
+  function draftGet(key){
+    try { return sessionStorage.getItem(key) || ''; } catch (e) { return ''; }
+  }
+  function draftSet(key, val){
+    try {
+      if (val) sessionStorage.setItem(key, val);
+      else sessionStorage.removeItem(key);
+    } catch (e) {}
+  }
+  function hasLoginInputs(){
+    var ids = ['hqPin', 'partnerId', 'partnerPin', 'ownerId', 'ownerPin'];
+    for (var i = 0; i < ids.length; i++) {
+      var el = $(ids[i]);
+      if (el && el.value) return true;
+    }
+    return false;
+  }
   function api(method, path, body){
+    var url = String(path || '').charAt(0) === '/' ? path : ('/' + path);
     var opt = { method: method, headers: { 'Accept': 'application/json' } };
     if (body !== undefined) {
       opt.headers['Content-Type'] = 'application/json';
       opt.body = JSON.stringify(body);
     }
-    return fetch(path, opt).then(function(res){
+    return fetch(url, opt).then(function(res){
       return res.json().catch(function(){ return null; }).then(function(data){
         if (!res.ok || (data && data.ok === false)) {
           var err = new Error((data && data.message) || ('요청을 처리하지 못했습니다. (' + res.status + ')'));
@@ -832,7 +854,10 @@
   function renderHq(){
     var gate = $('hqGate');
     var authed = state.hqAuthed;
-    if (gate) gate.innerHTML = authed ? '' : hqGateHtml();
+    if (gate) {
+      if (authed) gate.innerHTML = '';
+      else if (!$('hqPin')) gate.innerHTML = hqGateHtml();
+    }
     $('hqTabbar').hidden = !authed;
     $('hqTabs').hidden = !authed;
     if (!authed) {
@@ -1185,7 +1210,7 @@
       '<h2>파트너 로그인</h2>' +
       '<p class="sec-sub">발급받은 파트너 아이디와 비밀번호를 입력해 주세요.</p>' +
       '<div class="field"><label for="partnerId">파트너 아이디</label>' +
-        '<input id="partnerId" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="12" placeholder="예: pt1234"></div>' +
+        '<input id="partnerId" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="12" placeholder="예: pt1234" value="' + esc(draftGet(DRAFT_PARTNER_KEY)) + '"></div>' +
       '<div class="field"><label for="partnerPin">비밀번호</label>' +
         '<input id="partnerPin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="비밀번호"></div>' +
       '<p class="form-err" id="partnerGateErr" role="alert" hidden></p>' +
@@ -1215,7 +1240,10 @@
       return;
     }
     var needGate = ag.status === 'active' && !isPartnerAuthed(ag.id);
-    if (gateEl) gateEl.innerHTML = needGate ? partnerGateHtml() : '';
+    if (gateEl) {
+      if (!needGate) gateEl.innerHTML = '';
+      else if (!$('partnerId')) gateEl.innerHTML = partnerGateHtml();
+    }
     if (mainEl) mainEl.hidden = needGate;
     if (needGate) return;
     var title = $('partnerTitle'), statusEl = $('partnerStatus'), banner = $('partnerBanner');
@@ -1251,7 +1279,7 @@
       '<h2>점주 로그인</h2>' +
       '<p class="sec-sub">발급받은 점주 아이디와 비밀번호를 입력해 주세요.</p>' +
       '<div class="field"><label for="ownerId">점주 아이디</label>' +
-        '<input id="ownerId" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="12" placeholder="예: st1234"></div>' +
+        '<input id="ownerId" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="12" placeholder="예: st1234" value="' + esc(draftGet(DRAFT_OWNER_KEY)) + '"></div>' +
       '<div class="field"><label for="ownerPin">비밀번호</label>' +
         '<input id="ownerPin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="비밀번호"></div>' +
       '<p class="form-err" id="gateErr" role="alert" hidden></p>' +
@@ -1307,7 +1335,7 @@
     if (!state.owner.authed) {
       stopPolling(); stopRing();
       ov.hidden = true; gate.hidden = false;
-      gate.innerHTML = gateHtml();
+      if (!$('ownerId')) gate.innerHTML = gateHtml();
       return;
     }
     gate.hidden = true; gate.innerHTML = '';
@@ -1766,6 +1794,7 @@
       }
       state.owner.authed = true;
       setOwnerAuthed(st.id, true);
+      draftSet(DRAFT_OWNER_KEY, '');
       state.owner.detail = st;
       saveSession();
       render();
@@ -1810,6 +1839,7 @@
       if (!res || !res.agency_id) { showErr('파트너 아이디 또는 비밀번호가 맞지 않습니다.'); return; }
       state.agencyId = res.agency_id;
       setPartnerAuthed(res.agency_id, true);
+      draftSet(DRAFT_PARTNER_KEY, '');
       saveSession();
       render();
       toast('파트너 화면에 들어왔습니다.');
@@ -3694,6 +3724,13 @@
     }
   });
 
+  document.addEventListener('input', function(e){
+    var t = e.target;
+    if (!t || !t.id) return;
+    if (t.id === 'partnerId') draftSet(DRAFT_PARTNER_KEY, String(t.value || ''));
+    else if (t.id === 'ownerId') draftSet(DRAFT_OWNER_KEY, String(t.value || ''));
+  });
+
   document.addEventListener('keydown', function(e){
     if (e.key === 'Escape') {
       if ($('confirmRoot') && $('confirmRoot').innerHTML) { closeConfirm(); }
@@ -3772,9 +3809,16 @@
       if (savedStore) state.storeId = savedStore;
       state.hqAuthed = isHqAuthed();
     } catch (e) {}
+    // 역할별 경로(/hq/ · /partner/ · /store/)로 들어오면 그 역할로 바로 연다. (세션 저장값보다 우선)
+    var pathRole = '';
+    try {
+      var pm = /(?:^|\/)(hq|partner|store)\/$/.exec(location.pathname || '');
+      if (pm) pathRole = pm[1];
+    } catch (e) {}
+    if (pathRole) state.role = pathRole;
     // 역할별 QR 주소(?role=hq|partner|store&aid=..&sid=..)는 세션 저장값보다 우선한다.
     var qs = readQuery();
-    if (qs.role === 'hq' || qs.role === 'partner' || qs.role === 'store') state.role = qs.role;
+    if (!pathRole && (qs.role === 'hq' || qs.role === 'partner' || qs.role === 'store')) state.role = qs.role;
     var qAid = Number(qs.aid);
     if (qAid) state.agencyId = qAid;
     var qSid = Number(qs.sid);
@@ -3790,7 +3834,11 @@
       }
     });
     document.addEventListener('visibilitychange', function(){
-      if (!document.hidden) refresh();
+      if (document.hidden) return;
+      // 다른 앱(카톡 등)에서 비밀번호를 확인하고 돌아온 경우: 로그인 칸에 입력 중인 값이 있으면
+      // 화면을 다시 그리지 않는다. (입력해 둔 아이디·비밀번호 보존)
+      if (hasLoginInputs()) return;
+      refresh();
     });
   }
   boot();
