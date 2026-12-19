@@ -8,7 +8,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/png" href="../icon-guest-192.png">
 <link rel="apple-touch-icon" href="../icon-guest-192.png">
-<title>가게 홈페이지 | 바로웹</title>
+<title>가게 홈페이지 | Station</title>
 <script>if('serviceWorker' in navigator && location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(function(){});</script>
 <script src="../demo-data.js"></script>
 <script src="../demo.js"></script>
@@ -16,7 +16,8 @@
 <body>
 <script>
 (function(){
-  var id = parseInt((location.search.match(/[?&]id=(\d+)/) || [])[1] || '1', 10);
+  var mid = location.search.match(/[?&]id=(\d+)/);
+  var id = mid ? parseInt(mid[1], 10) : (window.BW_DEMO && window.BW_DEMO.firstStoreId ? window.BW_DEMO.firstStoreId() : 1);
   var html = (window.BW_DEMO && id) ? window.BW_DEMO.storePageById(id) : null;
   if (!html) html = window.BW_DEMO ? window.BW_DEMO.notFound() : '<p>데모 스크립트를 불러오지 못했습니다.</p>';
   document.open();

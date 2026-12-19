@@ -1,4 +1,4 @@
-/* 바로웹 시연용 — 업종 템플릿 메타데이터 (page_templates.py 에서 자동 생성) */
+/* Station 시연용 — 업종 템플릿 메타데이터 (page_templates.py 에서 자동 생성) */
 window.BW_DEMO_DATA = {
 "templates": [
 {

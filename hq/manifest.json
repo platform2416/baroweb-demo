@@ -1,7 +1,7 @@
 {
   "id": "/baroweb-demo/hq/",
-  "name": "바로웹 본사",
-  "short_name": "바로웹 본사",
+  "name": "Station 본사",
+  "short_name": "Station 본사",
   "start_url": "/baroweb-demo/hq/",
   "scope": "/baroweb-demo/hq/",
   "display": "standalone",

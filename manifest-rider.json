@@ -1,7 +1,7 @@
 {
   "id": "/baroweb-demo/rider/",
-  "name": "바로웹 라이더",
-  "short_name": "바로웹 라이더",
+  "name": "Station 라이더",
+  "short_name": "Station 라이더",
   "start_url": "/baroweb-demo/rider/",
   "scope": "/baroweb-demo/rider/",
   "display": "standalone",

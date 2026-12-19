@@ -1,7 +1,7 @@
 {
   "id": "/baroweb-demo/partner/",
-  "name": "바로웹 파트너",
-  "short_name": "바로웹 파트너",
+  "name": "Station 파트너",
+  "short_name": "Station 파트너",
   "start_url": "/baroweb-demo/partner/",
   "scope": "/baroweb-demo/partner/",
   "display": "standalone",

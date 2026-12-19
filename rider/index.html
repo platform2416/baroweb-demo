@@ -8,7 +8,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/png" href="../icon-rider-192.png">
 <link rel="apple-touch-icon" href="../icon-rider-192.png">
-<title>바로웹 라이더</title>
+<title>Station 라이더</title>
 <script>(function(){var l=document.querySelector('link[rel="manifest"]');if(l&&location.pathname&&/\/rider\/index\.html$/.test(location.pathname))l.setAttribute('href','./manifest.json');if('serviceWorker' in navigator && location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(function(){});})();</script>
 <style>
   :root{
@@ -31,10 +31,12 @@
   .wrap{width:100%;max-width:720px;margin:0 auto;padding:0 14px}
   .app-head{background:var(--card);border-radius:var(--radius);padding:14px;margin-top:12px;display:grid;gap:9px;min-width:0}
   .head-top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
-  .head-top h1{margin:0;font-size:18px;font-weight:800;letter-spacing:-.02em;display:flex;align-items:center;gap:8px;min-width:0}
+  .head-top h1{margin:0;font-size:17px;font-weight:800;letter-spacing:-.02em;display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .head-top h1 .mark{width:30px;height:30px;flex:none;border-radius:9px;background:var(--accent);color:#04202c;display:grid;place-items:center}
   .head-top h1 .mark svg{width:18px;height:18px}
-  .rider-chip{font-size:12px;font-weight:800;color:#bae6fd;background:var(--accent-soft);border-radius:999px;padding:5px 10px;white-space:nowrap;max-width:55vw;overflow:hidden;text-overflow:ellipsis}
+  .head-btns{display:flex;align-items:center;gap:6px;flex:none}
+  .rider-chip{font-size:12px;font-weight:800;color:#bae6fd;background:var(--accent-soft);border-radius:999px;padding:5px 10px;white-space:nowrap;max-width:36vw;overflow:hidden;text-overflow:ellipsis}
+  .info-btn{min-height:40px;padding:0 11px;border-radius:11px;border:0;background:var(--fill);color:var(--text);font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap}
   .tabs{display:flex;background:var(--fill);border-radius:12px;padding:3px;gap:3px}
   .tabs button{flex:1;min-height:44px;border:0;border-radius:10px;background:transparent;color:var(--muted);font-size:13.5px;font-weight:800;cursor:pointer}
   .tabs button.on{background:var(--accent);color:#04202c}
@@ -46,6 +48,7 @@
   .btn.good{background:var(--green-soft);color:#86efac}
   .btn.soft{background:var(--fill)}
   .btn.danger{background:var(--red-soft);color:#fca5a5}
+  .btn.block{width:100%}
   .sec-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:16px 0 8px}
   .sec-head h2{margin:0;font-size:16px;font-weight:800}
   .sec-head span{font-size:12px;color:var(--muted);font-weight:700}
@@ -75,15 +78,24 @@
   .empty{padding:22px 14px;border-radius:15px;background:var(--card);text-align:center;color:var(--muted);font-size:13.5px}
   .gate{background:var(--card);border-radius:var(--radius);padding:16px;margin-top:12px}
   .gate h2{margin:0;font-size:17px;font-weight:800}
+  .gate .tabs{margin-bottom:4px}
   .field{margin-top:12px}
   .field label{display:block;font-size:12.5px;font-weight:800;color:var(--muted);margin-bottom:5px}
   .field input{width:100%;min-height:46px;padding:10px 12px;border-radius:12px;border:1.5px solid transparent;background:var(--fill);color:var(--text);font-size:16px;outline:none}
   .field input:focus{border-color:#60a5fa;background:var(--fill2)}
-  .gate .btn{width:100%;margin-top:14px;min-height:48px}
+  .field .hint{margin:5px 0 0;font-size:11.5px;color:var(--faint);font-weight:600}
+  .gate .btn.block{margin-top:14px;min-height:48px}
   .form-err{margin:10px 0 0;padding:9px 11px;border-radius:10px;background:var(--red-soft);color:#fca5a5;font-size:13px;font-weight:700}
+  .form-ok{margin:10px 0 0;padding:9px 11px;border-radius:10px;background:var(--green-soft);color:#86efac;font-size:13px;font-weight:700}
+  .partner-list{display:grid;gap:7px;margin-top:8px}
+  .partner-opt{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 12px;border-radius:12px;background:var(--fill);border:1.5px solid transparent;cursor:pointer;font-size:13.5px;font-weight:700}
+  .partner-opt.on{border-color:var(--accent);background:var(--accent-soft)}
+  .partner-opt small{color:var(--muted);font-weight:700;font-size:11.5px}
+  .partner-opt b{font-weight:800}
+  .install-note{margin:0;padding:9px 11px;border-radius:11px;background:var(--fill);color:var(--muted);font-size:12px;font-weight:600;line-height:1.55}
   .sheet-mask{position:fixed;inset:0;z-index:70;background:rgba(6,8,14,.68);display:none;align-items:flex-end;justify-content:center}
   .sheet-mask.show{display:flex}
-  .sheet{width:100%;max-width:520px;background:var(--card);border-radius:20px 20px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom));display:grid;gap:9px}
+  .sheet{width:100%;max-width:520px;max-height:90vh;overflow-y:auto;background:var(--card);border-radius:20px 20px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom));display:grid;gap:9px}
   .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
   .sheet-head b{font-size:16px;font-weight:800}
   .sheet-head .x{width:44px;height:44px;border-radius:12px;border:0;background:var(--fill);color:var(--text);font-size:20px;cursor:pointer}
@@ -93,6 +105,13 @@
   .nav-links a.kakao{background:#fee500;color:#3c1e1e}
   .nav-links a.tmap{background:#ef4444;color:#fff}
   .nav-links a.naver{background:#03c75a;color:#fff}
+  .info-sec{border-top:1px solid var(--line);padding-top:11px;margin-top:4px}
+  .info-sec:first-child{border-top:0;padding-top:0;margin-top:0}
+  .info-sec h4{margin:0 0 7px;font-size:13px;font-weight:800;color:var(--muted);letter-spacing:.02em}
+  .info-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;font-size:14px}
+  .info-row span{color:var(--muted);font-weight:700;font-size:12.5px}
+  .info-row b{font-weight:800;text-align:right;overflow-wrap:anywhere}
+  .tel-btn{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:13px;background:var(--green-soft);color:#86efac;font-weight:900;font-size:14.5px;text-decoration:none}
   .toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translate(-50%,12px);width:max-content;max-width:90vw;padding:12px 16px;border-radius:14px;background:#e8edf5;color:#0d0f13;font-size:13.5px;font-weight:700;box-shadow:0 12px 32px rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity .18s ease-out,transform .18s ease-out;z-index:120;text-align:center}
   .toast.show{opacity:1;transform:translate(-50%,0)}
 </style>
@@ -103,28 +122,61 @@
 <div class="wrap">
   <div class="app-head">
     <div class="head-top">
-      <h1><span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M6 17 9 9h5l4 8"/><path d="M14 9h4l2 4"/><path d="M9 9 8 5H5"/></svg></span>바로웹 라이더</h1>
-      <span class="rider-chip" id="riderChip">기사 확인 중…</span>
+      <h1><span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M6 17 9 9h5l4 8"/><path d="M14 9h4l2 4"/><path d="M9 9 8 5H5"/></svg></span><span id="riderAppName">Station 라이더</span></h1>
+      <div class="head-btns">
+        <span class="rider-chip" id="riderChip">로그인 전</span>
+        <button type="button" class="info-btn" id="myInfoBtn" data-action="open-info" hidden>⚙️ 내 정보</button>
+      </div>
     </div>
-    <div class="tabs" role="tablist" aria-label="배차 목록">
+    <div class="tabs" role="tablist" aria-label="배차 목록" id="mainTabs" hidden>
       <button type="button" role="tab" id="tabWaiting" data-tab="waiting" class="on">대기 콜 <span id="cntWaiting">0</span></button>
       <button type="button" role="tab" id="tabMine" data-tab="mine">내 배차 <span id="cntMine">0</span></button>
       <button type="button" role="tab" id="tabDone" data-tab="done">완료</button>
     </div>
   </div>
 
-  <div id="riderGate" hidden>
+  <div id="riderGate">
     <div class="gate">
-      <h2>기사 이름 입력</h2>
-      <div class="field"><label for="rName">기사 이름</label><input id="rName" type="text" maxlength="20" autocomplete="off" placeholder="예: 김기사"></div>
-      <div class="field"><label for="rPhone">연락처 (선택)</label><input id="rPhone" type="tel" inputmode="tel" maxlength="20" autocomplete="off" placeholder="예: 010-0000-0000"></div>
-      <p class="form-err" id="rGateErr" role="alert" hidden></p>
-      <button type="button" class="btn primary" id="rSaveBtn">시작하기</button>
+      <div class="tabs" role="tablist" aria-label="로그인 · 회원가입">
+        <button type="button" role="tab" id="tabLogin" data-gate="login" class="on">로그인</button>
+        <button type="button" role="tab" id="tabSignup" data-gate="signup">회원가입</button>
+      </div>
+
+      <div id="loginPane">
+        <div class="field"><label for="rLoginId">아이디</label><input id="rLoginId" type="text" maxlength="20" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="라이더 아이디"></div>
+        <div class="field"><label for="rLoginPw">비밀번호</label><input id="rLoginPw" type="password" maxlength="20" autocomplete="current-password" placeholder="비밀번호"></div>
+        <p class="form-err" id="rLoginErr" role="alert" hidden></p>
+        <button type="button" class="btn primary block" id="rLoginBtn">로그인</button>
+      </div>
+
+      <div id="signupPane" hidden>
+        <div class="field"><label for="rSignId">아이디</label><input id="rSignId" type="text" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="영문 소문자·숫자 3~20자"></div>
+        <div class="field"><label for="rSignPw">비밀번호</label><input id="rSignPw" type="password" maxlength="20" autocomplete="new-password" placeholder="공백 없이 4~20자"></div>
+        <div class="field"><label for="rSignName">이름</label><input id="rSignName" type="text" maxlength="20" autocomplete="off" placeholder="예: 김기사"></div>
+        <div class="field"><label for="rSignPhone">전화번호</label><input id="rSignPhone" type="tel" inputmode="tel" maxlength="30" autocomplete="tel" placeholder="예: 010-0000-0000"></div>
+        <div class="field">
+          <label>소속 파트너(대리점) · 현재 위치 반경 3km</label>
+          <button type="button" class="btn block" id="rGeoBtn" style="margin-top:0">📍 현재 위치로 반경 3km 파트너 찾기</button>
+          <div class="partner-list" id="rPartnerList"></div>
+          <input type="hidden" id="rPartnerId" value="">
+        </div>
+        <div class="field">
+          <label for="rAppName">어플 이름을 설정해 주세요 (최초 1회만 가능)</label>
+          <input id="rAppName" type="text" maxlength="20" autocomplete="off" placeholder="예: 김기사 배차">
+          <p class="hint">회원가입 후 홈 화면에 설치할 때 이 이름이 앱 이름으로 들어갑니다. 한 번 정하면 바꿀 수 없습니다.</p>
+        </div>
+        <p class="form-err" id="rSignErr" role="alert" hidden></p>
+        <button type="button" class="btn primary block" id="rSignupBtn">회원가입</button>
+      </div>
     </div>
   </div>
 
   <div id="riderMain" hidden>
-    <div class="sec-head"><h2 id="listTitle">대기 콜</h2><span id="listSub"></span></div>
+    <div class="sec-head" style="margin-top:12px"><h2 id="listTitle">대기 콜</h2><span id="listSub"></span></div>
+    <div style="margin-bottom:10px">
+      <button type="button" class="btn good block" id="installBtn" data-action="install-app" disabled>📲 바로가기 설치</button>
+      <p class="install-note" id="installNote" style="margin-top:7px">회원가입(어플 이름 설정)을 마치면 이 버튼이 활성화됩니다.</p>
+    </div>
     <div class="card-list" id="callList"></div>
   </div>
 </div>
@@ -141,14 +193,44 @@
     </div>
   </div>
 </div>
+
+<div class="sheet-mask" id="infoMask">
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="내 정보">
+    <div class="sheet-head"><b>⚙️ 내 정보</b><button type="button" class="x" data-action="close-info" aria-label="닫기">×</button></div>
+    <div class="info-sec">
+      <h4>내 정보</h4>
+      <div class="info-row"><span>이름</span><b id="infoName">-</b></div>
+      <div class="info-row"><span>아이디</span><b id="infoId">-</b></div>
+      <div class="info-row"><span>소속 파트너(대리점)</span><b id="infoAgency">-</b></div>
+      <div class="info-row"><span>설정된 앱 이름</span><b id="infoAppName">-</b></div>
+    </div>
+    <div class="info-sec">
+      <h4>소속 대리점 전화</h4>
+      <a class="tel-btn" id="infoCallLink" href="#">📞 전화하기</a>
+    </div>
+    <div class="info-sec">
+      <h4>전화번호 변경</h4>
+      <div class="field" style="margin-top:0"><label for="infoPhoneInput">새 전화번호</label><input id="infoPhoneInput" type="tel" inputmode="tel" maxlength="30" placeholder="예: 010-0000-0000"></div>
+      <button type="button" class="btn soft block" id="infoPhoneBtn" data-action="save-phone">전화번호 저장</button>
+    </div>
+    <div class="info-sec">
+      <h4>비밀번호 변경</h4>
+      <div class="field" style="margin-top:0"><label for="infoPwCur">현재 비밀번호</label><input id="infoPwCur" type="password" maxlength="20" autocomplete="current-password" placeholder="현재 비밀번호"></div>
+      <div class="field"><label for="infoPwNew">새 비밀번호</label><input id="infoPwNew" type="password" maxlength="20" autocomplete="new-password" placeholder="공백 없이 4~20자"></div>
+      <p class="form-err" id="infoErr" role="alert" hidden></p>
+      <p class="form-ok" id="infoOk" role="status" hidden></p>
+      <button type="button" class="btn primary block" id="infoPwBtn" data-action="save-password">비밀번호 변경</button>
+    </div>
+  </div>
+</div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 (function(){
   'use strict';
-  var PROFILE_KEY = 'bw_rider_profile';
-  var DONE_KEY = 'bw_rider_done';
-  var state = { profile: null, tab: 'waiting', calls: [], timer: null, busy: false, polling: false, done: [] };
+  var SESSION_KEY = 'bw_rider_session';
+  var DONE_KEY = 'bw_rider_done_';
+  var state = { rider: null, tab: 'waiting', calls: [], timer: null, busy: false, polling: false, done: [], gate: 'login', nearby: [], geo: null, installEvt: null };
   function $(id){ return document.getElementById(id); }
   function esc(v){ return String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function won(n){ return Number(n || 0).toLocaleString('ko-KR') + '원'; }
@@ -156,20 +238,13 @@
     var t = $('toast'); if (!t) return;
     t.textContent = msg; t.classList.add('show');
     clearTimeout(toast._t);
-    toast._t = setTimeout(function(){ t.classList.remove('show'); }, 3200);
+    toast._t = setTimeout(function(){ t.classList.remove('show'); }, 3400);
   }
-  function loadProfile(){
-    try {
-      var p = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null');
-      if (p && p.key && p.name) return p;
-    } catch (e) {}
-    return null;
-  }
-  function saveProfile(p){ try { localStorage.setItem(PROFILE_KEY, JSON.stringify(p)); } catch (e) {} }
-  function loadDone(){
-    try { var a = JSON.parse(localStorage.getItem(DONE_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
-  }
-  function saveDone(a){ try { localStorage.setItem(DONE_KEY, JSON.stringify(a.slice(0, 30))); } catch (e) {} }
+  function showErr(id, msg){ var el = $(id); if (!el) return; el.textContent = msg || ''; el.hidden = !msg; }
+  function loadSessionId(){ try { return Number(localStorage.getItem(SESSION_KEY) || 0) || 0; } catch (e) { return 0; } }
+  function saveSessionId(id){ try { if (id) localStorage.setItem(SESSION_KEY, String(id)); else localStorage.removeItem(SESSION_KEY); } catch (e) {} }
+  function loadDone(){ try { var a = JSON.parse(localStorage.getItem(DONE_KEY + (state.rider ? state.rider.id : 0)) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function saveDone(a){ try { localStorage.setItem(DONE_KEY + (state.rider ? state.rider.id : 0), JSON.stringify(a.slice(0, 30))); } catch (e) {} }
 
   function api(method, path, body){
     var opt = { method: method, headers: { 'Accept': 'application/json' } };
@@ -193,7 +268,6 @@
     if (c.dispatch_status === 'done') return '<span class="tag done">완료</span>';
     return '';
   }
-
   function placeHtml(label, text, sub){
     if (!text) return '';
     return '<div class="place"><small>' + esc(label) + '</small>' +
@@ -201,7 +275,6 @@
         '<span>' + esc(text) + '</span><em>길안내</em></button>' +
       (sub ? '<div class="place-sub">' + esc(sub) + '</div>' : '') + '</div>';
   }
-
   function callCard(c, mine){
     var time = String(c.created_at || '').slice(11, 16);
     var btns = '';
@@ -227,7 +300,6 @@
       (c.memo ? '<p class="call-memo">요청 · ' + esc(c.memo) + '</p>' : '') +
       btns + '</article>';
   }
-
   function doneCard(c){
     var time = String(c.delivered_at || c.completed_at || '').slice(5, 16).replace('T', ' ');
     return '<article class="call"><div class="call-top"><b>' + esc(c.order_no || ('주문 ' + c.id)) + '</b>' +
@@ -236,27 +308,55 @@
       (c.push_memo ? '<p class="call-memo">고객 완료 알림 · ' + esc(c.push_memo) + '</p>' : '') + '</article>';
   }
 
+  function setManifest(rider){
+    var l = document.querySelector('link[rel="manifest"]');
+    if (!l) return;
+    var name = (rider && rider.app_name) ? rider.app_name : 'Station 라이더';
+    if (window.BW_DEMO_RIDER_MANIFEST) { try { l.href = window.BW_DEMO_RIDER_MANIFEST(name); return; } catch (e) {} }
+    if (rider && rider.id) l.href = '/rider/' + rider.id + '/manifest.json';
+  }
+
   function render(){
-    if (!state.profile) {
-      $('riderGate').hidden = false; $('riderMain').hidden = true;
-      $('riderChip').textContent = '기사 이름을 입력해 주세요';
+    var rider = state.rider;
+    $('riderGate').hidden = !!rider;
+    $('riderMain').hidden = !rider;
+    $('mainTabs').hidden = !rider;
+    $('myInfoBtn').hidden = !rider;
+    if (!rider) {
+      $('riderChip').textContent = '로그인 전';
+      $('riderAppName').textContent = 'Station 라이더';
+      $('tabLogin').classList.toggle('on', state.gate === 'login');
+      $('tabSignup').classList.toggle('on', state.gate === 'signup');
+      $('loginPane').hidden = state.gate !== 'login';
+      $('signupPane').hidden = state.gate !== 'signup';
       return;
     }
-    $('riderGate').hidden = true; $('riderMain').hidden = false;
-    $('riderChip').textContent = state.profile.name + (/기사\s*$/.test(state.profile.name) ? ' 님' : ' 기사님');
-    var pkey = state.profile.key;
+    $('riderAppName').textContent = rider.app_name || 'Station 라이더';
+    $('riderChip').textContent = rider.name + (/기사\s*$/.test(rider.name) ? ' 님' : ' 기사님');
+    setManifest(rider);
+    var ib = $('installBtn'), inote = $('installNote');
+    if (ib) {
+      ib.disabled = !rider.app_name;
+      ib.style.display = '';
+    }
+    if (inote) {
+      inote.textContent = rider.app_name
+        ? ('“' + rider.app_name + '” 이름으로 홈 화면에 바로가기 앱을 설치합니다. 크롬 메뉴 ⋮ → 앱 설치 / 홈 화면에 추가에서도 설치할 수 있어요.')
+        : '어플 이름이 설정되지 않아 설치할 수 없습니다.';
+    }
+    var pkey = rider.rider_key;
     var waiting = state.calls.filter(function(c){ return c.dispatch_status === 'waiting'; });
     var mine = state.calls.filter(function(c){ return (c.dispatch_status === 'assigned' || c.dispatch_status === 'picked_up') && c.rider_key === pkey; });
-    var others = state.calls.filter(function(c){ return (c.dispatch_status === 'assigned' || c.dispatch_status === 'picked_up') && c.rider_key !== pkey; });
-    $('cntWaiting').textContent = String(waiting.length);
+    $('cntWaiting').textContent = String(waiting.filter(function(c){ return c.dispatch_status === 'waiting' && (!c.rider_key); }).length || waiting.length);
     $('cntMine').textContent = String(mine.length);
     var tabs = { waiting: $('tabWaiting'), mine: $('tabMine'), done: $('tabDone') };
     for (var k in tabs) tabs[k].classList.toggle('on', state.tab === k);
     var el = $('callList'), title = $('listTitle'), sub = $('listSub');
     if (state.tab === 'waiting') {
-      title.textContent = '대기 콜'; sub.textContent = waiting.length + '건';
-      el.innerHTML = waiting.length ? waiting.map(function(c){ return callCard(c, false); }).join('')
-        : '<div class="empty">지금은 대기 중인 배송요청이 없습니다.<br>새 요청이 들어오면 자동으로 표시됩니다.</div>';
+      var openW = waiting.filter(function(c){ return c.dispatch_status === 'waiting' && (!c.rider_key); });
+      title.textContent = '대기 콜'; sub.textContent = openW.length + '건';
+      el.innerHTML = openW.length ? openW.map(function(c){ return callCard(c, false); }).join('')
+        : '<div class="empty">지금은 대기 중인 배송요청이 없습니다.<br>' + esc(rider.agency_name || '소속 파트너') + ' 산하 가맹점의 새 요청이 들어오면 자동으로 표시됩니다.</div>';
     } else if (state.tab === 'mine') {
       title.textContent = '내 배차'; sub.textContent = mine.length + '건';
       el.innerHTML = mine.length ? mine.map(function(c){ return callCard(c, true); }).join('')
@@ -266,14 +366,25 @@
       el.innerHTML = state.done.length ? state.done.map(doneCard).join('')
         : '<div class="empty">아직 완료한 배차가 없습니다.</div>';
     }
-    // 다른 기사가 배차받은 건은 대기 목록에서 빠진다.
-    if (others.length) { /* noop: 다른 기사 배차 건은 어느 목록에도 보이지 않음 */ }
+    fillInfo();
+  }
+
+  function fillInfo(){
+    var r = state.rider; if (!r) return;
+    $('infoName').textContent = r.name || '-';
+    $('infoId').textContent = r.login_id || '-';
+    $('infoAgency').textContent = r.agency_name || '-';
+    $('infoAppName').textContent = r.app_name || '-';
+    var tel = String(r.agency_phone || '').replace(/[^0-9+]/g, '');
+    var link = $('infoCallLink');
+    if (tel) { link.href = 'tel:' + tel; link.textContent = '📞 전화하기 · ' + r.agency_phone; link.setAttribute('aria-disabled', 'false'); }
+    else { link.href = '#'; link.textContent = '📞 전화하기 (대리점 번호 없음)'; }
   }
 
   function poll(){
-    if (!state.profile || state.polling) return Promise.resolve();
+    if (!state.rider || state.polling) return Promise.resolve();
     state.polling = true;
-    return api('GET', 'api/rider/calls').then(function(res){
+    return api('GET', 'api/rider/calls?rider_id=' + state.rider.id).then(function(res){
       state.polling = false;
       state.calls = res.calls || [];
       render();
@@ -285,9 +396,10 @@
   }
 
   function dispatchAction(id, action){
-    if (state.busy || !state.profile) return;
+    var r = state.rider;
+    if (state.busy || !r) return;
     state.busy = true;
-    api('POST', 'api/orders/' + id + '/dispatch', { action: action, rider_key: state.profile.key, rider_name: state.profile.name })
+    api('POST', 'api/orders/' + id + '/dispatch', { action: action, rider_id: r.id, rider_key: r.rider_key, rider_name: r.name })
       .then(function(res){
         state.busy = false;
         var o = res.order || {};
@@ -313,11 +425,147 @@
     return null;
   }
 
+  /* ---- 로그인 / 회원가입 ---- */
+  function login(){
+    showErr('rLoginErr', '');
+    var lid = String($('rLoginId').value || '').trim();
+    var pw = String($('rLoginPw').value || '').trim();
+    if (!lid || !pw) { showErr('rLoginErr', '아이디와 비밀번호를 입력해 주세요.'); return; }
+    var btn = $('rLoginBtn'); btn.disabled = true;
+    api('POST', 'api/rider/login', { login_id: lid, password: pw }).then(function(res){
+      btn.disabled = false;
+      enterRider(res.rider);
+      toast((res.rider.name || '라이더') + ' 님, 로그인했습니다.');
+    }).catch(function(e){ btn.disabled = false; showErr('rLoginErr', e.message || '로그인하지 못했습니다.'); });
+  }
+
+  function enterRider(rider){
+    state.rider = rider;
+    saveSessionId(rider.id);
+    state.done = loadDone();
+    state.tab = 'waiting';
+    render();
+    startPolling(); poll();
+  }
+
+  function geoLocate(){
+    showErr('rSignErr', '');
+    var err = $('rSignErr');
+    function fail(msg){ err.textContent = msg; err.hidden = false; }
+    if (!navigator.geolocation) { fail('이 브라우저에서는 현재 위치(GPS)를 사용할 수 없습니다.'); return; }
+    var btn = $('rGeoBtn'); btn.disabled = true; btn.textContent = '현재 위치 찾는 중…';
+    navigator.geolocation.getCurrentPosition(function(pos){
+      state.geo = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      api('GET', 'api/riders/nearby?lat=' + state.geo.lat + '&lng=' + state.geo.lng).then(function(res){
+        btn.disabled = false; btn.textContent = '📍 현재 위치 다시 찾기';
+        state.nearby = res.partners || [];
+        renderNearby();
+      }).catch(function(e){
+        btn.disabled = false; btn.textContent = '📍 현재 위치로 반경 3km 파트너 찾기';
+        fail(e.message || '주변 파트너를 조회하지 못했습니다.');
+      });
+    }, function(){
+      btn.disabled = false; btn.textContent = '📍 현재 위치로 반경 3km 파트너 찾기';
+      fail('위치 권한을 허용해 주세요. GPS 위치 기준 반경 3km 이내 파트너만 가입할 수 있습니다.');
+    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
+  }
+
+  function renderNearby(){
+    var box = $('rPartnerList');
+    var list = state.nearby || [];
+    if (!list.length) {
+      box.innerHTML = '<p class="form-err" style="margin:0">반경 3km 이내에 가입할 수 있는 파트너(대리점)가 없습니다. 가까운 다른 위치에서 다시 찾아 주세요.</p>';
+      $('rPartnerId').value = '';
+      return;
+    }
+    box.innerHTML = list.map(function(p){
+      return '<label class="partner-opt" data-partner="' + p.id + '">' +
+        '<span><b>' + esc(p.name) + '</b><br><small>' + esc(p.region || '') + (p.phone ? ' · ' + esc(p.phone) : '') + '</small></span>' +
+        '<small>' + Number(p.distance_km).toFixed(2) + 'km</small>' +
+        '<input type="radio" name="rPartner" value="' + p.id + '" style="display:none">' +
+        '</label>';
+    }).join('');
+    selectPartner(list[0].id);
+  }
+  function selectPartner(id){
+    $('rPartnerId').value = String(id || '');
+    var opts = document.querySelectorAll('.partner-opt');
+    for (var i = 0; i < opts.length; i++) opts[i].classList.toggle('on', Number(opts[i].getAttribute('data-partner')) === Number(id));
+  }
+
+  function signup(){
+    showErr('rSignErr', '');
+    var lid = String($('rSignId').value || '').trim();
+    var pw = String($('rSignPw').value || '').trim();
+    var nm = String($('rSignName').value || '').trim();
+    var ph = String($('rSignPhone').value || '').trim();
+    var app = String($('rAppName').value || '').trim();
+    var aid = Number($('rPartnerId').value || 0);
+    function fail(msg){ var e = $('rSignErr'); e.textContent = msg; e.hidden = false; }
+    if (!lid) return fail('아이디를 입력해 주세요.');
+    if (!pw) return fail('비밀번호를 입력해 주세요.');
+    if (!nm) return fail('이름을 입력해 주세요.');
+    if (!ph) return fail('전화번호를 입력해 주세요.');
+    if (!state.geo || !aid) return fail('현재 위치로 반경 3km 파트너를 먼저 찾아 선택해 주세요.');
+    if (!app) return fail('어플 이름을 설정해 주세요 (최초 1회만 가능)');
+    var btn = $('rSignupBtn'); btn.disabled = true;
+    api('POST', 'api/rider/signup', { login_id: lid, password: pw, name: nm, phone: ph, app_name: app, agency_id: aid, lat: state.geo.lat, lng: state.geo.lng })
+      .then(function(res){
+        btn.disabled = false;
+        enterRider(res.rider);
+        toast('회원가입 완료! 어플 이름 “' + res.rider.app_name + '”으로 설정했습니다.');
+      }).catch(function(e){ btn.disabled = false; fail(e.message || '회원가입하지 못했습니다.'); });
+  }
+
+  function savePhone(){
+    var r = state.rider; if (!r) return;
+    var ph = String($('infoPhoneInput').value || '').trim();
+    showErr('infoErr', ''); $('infoOk').hidden = true;
+    if (!ph) { showErr('infoErr', '전화번호를 입력해 주세요.'); return; }
+    api('PATCH', 'api/riders/' + r.id, { phone: ph }).then(function(res){
+      state.rider = res.rider;
+      fillInfo();
+      $('infoPhoneInput').value = '';
+      $('infoOk').textContent = '전화번호를 변경했습니다.';
+      $('infoOk').hidden = false;
+      render();
+    }).catch(function(e){ showErr('infoErr', e.message || '변경하지 못했습니다.'); });
+  }
+  function savePassword(){
+    var r = state.rider; if (!r) return;
+    var cur = String($('infoPwCur').value || '').trim();
+    var np = String($('infoPwNew').value || '').trim();
+    showErr('infoErr', ''); $('infoOk').hidden = true;
+    if (!cur) { showErr('infoErr', '현재 비밀번호를 입력해 주세요.'); return; }
+    if (np.length < 4 || np.length > 20 || /\s/.test(np)) { showErr('infoErr', '새 비밀번호는 공백 없이 4~20자로 입력해 주세요.'); return; }
+    api('PATCH', 'api/riders/' + r.id, { current_password: cur, new_password: np }).then(function(res){
+      state.rider = res.rider;
+      $('infoPwCur').value = ''; $('infoPwNew').value = '';
+      $('infoOk').textContent = '비밀번호를 변경했습니다.';
+      $('infoOk').hidden = false;
+    }).catch(function(e){ showErr('infoErr', e.message || '변경하지 못했습니다.'); });
+  }
+
+  function installApp(){
+    var r = state.rider;
+    if (!r || !r.app_name) { toast('회원가입(어플 이름 설정)을 먼저 마쳐 주세요.'); return; }
+    if (state.installEvt) {
+      state.installEvt.prompt();
+      state.installEvt.userChoice && state.installEvt.userChoice.finally(function(){ state.installEvt = null; });
+      return;
+    }
+    toast('크롬 메뉴 ⋮ → 앱 설치 (또는 홈 화면에 추가)를 누르면 “' + r.app_name + '”으로 설치됩니다.');
+  }
+
   document.addEventListener('click', function(e){
-    var el = e.target.closest ? e.target.closest('[data-action], [data-tab]') : null;
+    var el = e.target.closest ? e.target.closest('[data-action], [data-tab], [data-gate], [data-partner]') : null;
     if (!el) return;
     var tab = el.getAttribute('data-tab');
     if (tab) { state.tab = (tab === 'mine' || tab === 'done') ? tab : 'waiting'; render(); return; }
+    var gate = el.getAttribute('data-gate');
+    if (gate) { state.gate = gate === 'signup' ? 'signup' : 'login'; render(); return; }
+    var pid = el.getAttribute('data-partner');
+    if (pid) { selectPartner(pid); return; }
     var act = el.getAttribute('data-action');
     var id = Number(el.getAttribute('data-id'));
     if (act === 'accept' || act === 'pickup' || act === 'complete' || act === 'release') dispatchAction(id, act);
@@ -341,28 +589,35 @@
       }
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function(){ toast('주소를 복사했습니다.'); }, fallback);
       else fallback();
-    }
+    } else if (act === 'open-info') {
+      showErr('infoErr', ''); $('infoOk').hidden = true;
+      fillInfo();
+      if (state.rider) $('infoPhoneInput').value = state.rider.phone || '';
+      $('infoMask').classList.add('show');
+    } else if (act === 'close-info') { $('infoMask').classList.remove('show'); }
+    else if (act === 'save-phone') savePhone();
+    else if (act === 'save-password') savePassword();
+    else if (act === 'install-app') installApp();
   });
   document.addEventListener('click', function(e){
     if (e.target && e.target.id === 'navMask') $('navMask').classList.remove('show');
+    if (e.target && e.target.id === 'infoMask') $('infoMask').classList.remove('show');
   });
-
-  $('rSaveBtn').addEventListener('click', function(){
-    var nm = (($('rName') && $('rName').value) || '').trim();
-    var ph = (($('rPhone') && $('rPhone').value) || '').trim();
-    if (!nm) { var er = $('rGateErr'); er.textContent = '기사 이름을 입력해 주세요.'; er.hidden = false; return; }
-    var key = 'rk_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-    state.profile = { key: key, name: nm, phone: ph };
-    saveProfile(state.profile);
-    render(); startPolling(); poll();
-  });
+  $('rLoginBtn').addEventListener('click', login);
+  $('rGeoBtn').addEventListener('click', geoLocate);
+  $('rSignupBtn').addEventListener('click', signup);
+  $('rLoginPw').addEventListener('keydown', function(e){ if (e.key === 'Enter') login(); });
+  window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); state.installEvt = e; });
 
   function boot(){
-    state.profile = loadProfile();
-    state.done = loadDone();
+    var sid = loadSessionId();
     render();
-    if (state.profile) { startPolling(); poll(); }
-    document.addEventListener('visibilitychange', function(){ if (!document.hidden && state.profile) poll(); });
+    if (sid) {
+      api('GET', 'api/riders/' + sid).then(function(res){
+        enterRider(res.rider);
+      }).catch(function(){ saveSessionId(0); state.rider = null; render(); });
+    }
+    document.addEventListener('visibilitychange', function(){ if (!document.hidden && state.rider) poll(); });
   }
   boot();
 })();

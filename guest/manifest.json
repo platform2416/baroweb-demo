@@ -1,7 +1,7 @@
 {
   "id": "/baroweb-demo/guest/",
-  "name": "바로웹 고객",
-  "short_name": "바로웹 고객",
+  "name": "Station 고객",
+  "short_name": "Station 고객",
   "start_url": "/baroweb-demo/guest/",
   "scope": "/baroweb-demo/guest/",
   "display": "standalone",

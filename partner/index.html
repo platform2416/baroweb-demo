@@ -10,7 +10,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/png" href="../icon-partner-192.png">
 <link rel="apple-touch-icon" href="../icon-partner-192.png">
-<title>바로웹</title>
+<title>Station</title>
 
 <script>if('serviceWorker' in navigator && location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(function(){});</script>
 <style>
@@ -466,6 +466,7 @@
         <button type="button" role="tab" id="hqTabSettle" data-action="hq-tab" data-tab="settle">정산·만료</button>
       </div>
       <div class="hq-tabbar-row">
+        <button type="button" class="btn sm soft" data-action="hq-domain" id="hqDomainBtn">도메인 설정</button>
         <button type="button" class="btn sm soft" data-action="open-pw-modal" data-kind="hq" id="hqPwBtn">비밀번호 변경</button>
         <button type="button" class="btn sm soft" data-action="hq-logout" id="hqLogoutBtn">로그아웃</button>
       </div>
@@ -917,6 +918,7 @@
         '<button type="button" class="row-info" data-action="row-toggle" data-key="' + key + '" aria-expanded="' + (exp ? 'true' : 'false') + '">' +
           '<span class="row-name">' + esc(a.name) + '</span>' +
           '<span class="row-line"><span class="dot ' + (on ? 'on' : 'off') + '">' + (on ? '운영 중' : '운영 정지') + '</span>' +
+            '<span class="badge-partner grade">' + esc(a.grade_label || ('등급 ' + (a.grade || 'B'))) + '</span>' +
             '<span class="sub">' + esc(a.region || '지역 미입력') + ' · 담당 ' + esc(a.manager || '-') + ' · 가맹점 ' + a.store_count + '곳</span></span>' +
         '</button>' +
         '<div class="row-btns">' +
@@ -927,7 +929,9 @@
           '<div class="meta-line">' + ICO.pin + '<span>' + esc(a.region || '지역 미입력') + ' · 담당 ' + esc(a.manager || '-') + (a.phone ? ' · ' + esc(a.phone) : '') + '</span></div>' +
           (a.memo ? '<div class="meta-line">' + ICO.agency + '<span>' + esc(a.memo) + '</span></div>' : '') +
           '<div class="meta-line">' + ICO.store + '<span>소속 가맹점 ' + a.store_count + '곳 · 운영 ' + a.active_store_count + '곳 · 내 홈페이지 ' + (a.sales_page_size > 0 ? '자동 생성됨' : '없음') + '</span></div>' +
-          '<div class="meta-line">' + ICO.key + '<span>파트너 아이디 · ' + esc(a.login_id || '-') + '</span></div>' +
+          '<div class="meta-line">' + ICO.key + '<span>파트너 아이디 · ' + esc(a.login_id || '-') + ' · 홍보 등급 ' + esc(a.grade_label || a.grade || 'B') + '</span></div>' +
+          '<div class="meta-line">' + ICO.pin + '<span>기준 좌표 · ' + ((a.lat || a.lng) ? (Number(a.lat).toFixed(4) + ', ' + Number(a.lng).toFixed(4)) : '미설정 (라이더 반경 3km 매칭 불가)') + '</span></div>' +
+          '<div class="meta-line">' + ICO.store + '<span>연결 도메인 · ' + esc(a.custom_domain || '미연결') + '</span></div>' +
           linkCopyRowHtml(partnerUrl(a.id), 'copy-link', ' data-url="' + esc(partnerUrl(a.id)) + '"') +
           mineHtml +
           '<div class="actions">' +
@@ -979,9 +983,9 @@
     return '<article class="row" data-row="' + key + '">' +
       '<div class="row-top">' +
         '<button type="button" class="row-info" data-action="row-toggle" data-key="' + key + '" aria-expanded="' + (exp ? 'true' : 'false') + '">' +
-          '<span class="row-name-line"><span class="row-name">' + esc(s.name) + '</span>' + partnerBadgeHtml(s) + '</span>' +
+          '<span class="row-name-line"><span class="row-name">' + esc(s.name) + '</span>' + partnerBadgeHtml(s) + (s.kind === 'promo' ? '<span class="badge-partner kind-promo">홍보형 ' + esc(s.grade || 'C') + '</span>' : '') + '</span>' +
           '<span class="row-line"><span class="dot ' + st.cls + '">' + st.txt + '</span>' + expiryBadge(s) +
-            '<span class="sub">' + esc(s.industry || s.template_name) + ' · 담당 ' + esc(s.agency_name) + ' · 메뉴 ' + s.menu_count + '개</span></span>' +
+            '<span class="sub">' + esc(s.industry || s.template_name) + ' · 담당 ' + esc(s.agency_name) + ' · ' + (s.kind === 'promo' ? ('홍보형 · ' + esc(s.grade_label || (s.grade || 'C'))) : ('메뉴 ' + s.menu_count + '개')) + '</span></span>' +
         '</button>' +
         '<div class="row-btns">' +
           '<button type="button" class="btn sm soft" data-action="preview-store" data-id="' + s.id + '">홈페이지</button>' +
@@ -1901,7 +1905,7 @@
     } else if (m.kind === 'partner') {
       var ag = currentAgency();
       if (!ag) { showErr('파트너 정보를 확인할 수 없습니다.'); return; }
-      req = api('PATCH', 'api/agencies/' + ag.id, { current_pin: cur, partner_pin: next });
+      req = api('PATCH', 'api/agencies/' + ag.id, { current_pin: cur, partner_pin: next, actor: 'partner' });
     } else {
       var s = currentStore();
       if (!s) { showErr('가맹점 정보를 확인할 수 없습니다.'); return; }
@@ -1948,7 +1952,7 @@
     opts = opts || {};
     var isPartner = opts.kind === 'partner';
     var title = isPartner ? '파트너 계정이 발급되었습니다' : '사장님 계정이 발급되었습니다';
-    var copyText = '[바로웹] ' + opts.name + (isPartner ? ' 파트너 계정' : ' 사장님 계정') +
+    var copyText = '[Station] ' + opts.name + (isPartner ? ' 파트너 계정' : ' 사장님 계정') +
       '\n아이디: ' + opts.loginId + '\n비밀번호: ' + opts.password;
     state.modal = { type: 'account', kind: opts.kind, onConfirm: opts.onConfirm || null, copyText: copyText };
     openOverlay(
@@ -2245,7 +2249,7 @@
   function openLegalModal(doc){
     var isTerms = doc === 'terms';
     var termsHtml =
-      '<h4>제1조 (목적)</h4><p>본 약관은 바로웹이 본사·파트너·가맹점에게 제공하는 가게 홈페이지 제작·관리 및 주문·예약·출장 접수 관리 서비스의 이용 조건과 절차를 정합니다.</p>' +
+      '<h4>제1조 (목적)</h4><p>본 약관은 Station이 본사·파트너·가맹점에게 제공하는 가게 홈페이지 제작·관리 및 주문·예약·출장 접수 관리 서비스의 이용 조건과 절차를 정합니다.</p>' +
       '<h4>제2조 (서비스 내용)</h4><p>본사·파트너는 가맹점과 지역 담당 정보를 관리하고 가게 홈페이지 및 내 홈페이지를 만들 수 있습니다. 가맹점은 점주 화면에서 메뉴·사진·주문·예약·출장 요청을 관리할 수 있습니다. 온라인 선결제는 제공하지 않으며 결제는 매장 현장에서 이루어집니다.</p>' +
       '<h4>제3조 (이용자의 의무)</h4><p>이용자는 계정과 점주 비밀번호를 안전하게 관리해야 하며, 허위 정보나 타인의 정보를 무단으로 입력·도용해서는 안 됩니다.</p>' +
       '<h4>제4조 (운영 정지 및 이용 제한)</h4><p>본사는 운영 정책에 따라 파트너 또는 가맹점의 운영을 일시 정지할 수 있으며, 정지 시 해당 홈페이지와 주문 접수 화면은 중지 안내로 전환됩니다.</p>' +
@@ -2544,6 +2548,8 @@
   function patchAgencyDecor(aid, payload, okMsg){
     if (state.busy) return Promise.resolve();
     state.busy = true;
+    // 파트너 화면에서 보내는 꾸미기·비번 변경 요청은 등급·좌표·도메인을 못 바꿈(본사 전용)
+    if (state.role === 'partner' && payload && typeof payload === 'object') payload = Object.assign({ actor: 'partner' }, payload);
     return api('PATCH', 'api/agencies/' + aid, payload).then(function(){
       state.busy = false;
       toast(okMsg);
@@ -2571,7 +2577,7 @@
   }
 
   function openAgencyForm(agency){
-    var a = agency || { name: '', region: '', manager: '', phone: '', memo: '' };
+    var a = agency || { name: '', region: '', manager: '', phone: '', memo: '', lat: 0, lng: 0, grade: 'B', custom_domain: '' };
     var parsedRegion = parseRegionText(a.region);
     var regionText = buildRegionText(parsedRegion.selected, parsedRegion.extra);
     var initMemo = (a.memo || '').trim() || defaultAgencyMemo(regionText);
@@ -2602,6 +2608,19 @@
             '</div>' +
             fieldHtml('ag-manager', '담당자', '<input id="ag-manager" name="manager" type="text" maxlength="40" autocomplete="off" placeholder="예: 김서산" value="' + esc(a.manager) + '">') +
             fieldHtml('ag-phone', '연락처', '<input id="ag-phone" name="phone" type="tel" inputmode="tel" maxlength="30" autocomplete="off" placeholder="예: 010-0000-0000" value="' + esc(a.phone) + '">') +
+            '<div class="field"><span class="field-label">홍보 등급 (본사 전용)</span>' +
+              '<span class="select-wrap"><select id="ag-grade" name="grade">' +
+                ['A', 'B', 'C'].map(function(g){ return '<option value="' + g + '"' + (((a.grade || 'B') === g) ? ' selected' : '') + '>' + g + ' · ' + ({A: '고급형', B: '중급형', C: '일반형'}[g]) + '</option>'; }).join('') +
+              '</select><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>' +
+              '<p class="split-hint">파트너 생성 시 기본 B · 중급형. 파트너·가맹점 화면에서는 변경할 수 없고 본사만 바꿉니다.</p></div>' +
+            '<div class="grid2">' +
+              fieldHtml('ag-lat', '기준 위도', '<input id="ag-lat" name="lat" type="number" step="0.000001" inputmode="decimal" autocomplete="off" placeholder="예: 37.5665" value="' + ((a.lat || a.lng) ? Number(a.lat) : '') + '">') +
+              fieldHtml('ag-lng', '기준 경도', '<input id="ag-lng" name="lng" type="number" step="0.000001" inputmode="decimal" autocomplete="off" placeholder="예: 126.9780" value="' + ((a.lat || a.lng) ? Number(a.lng) : '') + '">') +
+            '</div>' +
+            '<button type="button" class="btn sm soft block-btn" data-action="geo-locate-agency" id="ag-geoBtn">현재 위치 찍기</button>' +
+            '<p class="split-hint">라이더 회원가입 때 이 기준 좌표 반경 3km 이내인 파트너만 선택할 수 있습니다.</p>' +
+            fieldHtml('ag-domain', '연결 도메인', '<input id="ag-domain" name="custom_domain" type="text" maxlength="120" autocomplete="off" placeholder="예: partner-station.kr" value="' + esc(a.custom_domain || '') + '">') +
+            '<p class="split-hint">상용화 시 서버·SSL 연결을 거쳐 이 도메인으로 파트너 홈페이지와 산하 가맹점 링크가 열립니다. (지금은 저장만 됩니다)</p>' +
             fieldHtml('ag-memo', '소개 메모', '<textarea id="ag-memo" name="memo" maxlength="200" placeholder="담당 지역이나 영업 메모 (선택)">' + esc(initMemo) + '</textarea>') +
             '<div class="field"><span class="field-label">내 홈페이지 꾸미기 (선택)</span>' +
               '<div class="decor-block"><span class="field-label">대표 사진</span>' +
@@ -2672,7 +2691,7 @@
       agency_id: state.role === 'partner' ? state.agencyId : null,
       purchased_at: todayIso(), expires_at: addOneYearIso(todayIso()),
       custom_domain: '', sale_price: 0, domain_cost: 0, billing_memo: '',
-      biz_owner: '', biz_number: ''
+      biz_owner: '', biz_number: '', kind: 'order', grade: 'C'
     };
     if (!s.template || !tpls.some(function(t){ return t.id === s.template; })) s.template = tpls.length ? tpls[0].id : 'korean';
     var tplObj = null;
@@ -2704,6 +2723,26 @@
         '</select><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>');
     }
 
+    var curKind = s.kind === 'promo' ? 'promo' : 'order';
+    var curGrade = (s.grade || 'C').toUpperCase();
+    var kindField = '<div class="field"><span class="field-label">가맹점 유형</span>' +
+      '<div class="seg kind-seg" role="tablist" aria-label="가맹점 유형">' +
+        '<button type="button" class="kind-btn' + (curKind === 'order' ? ' on' : '') + '" data-action="pick-kind" data-kind="order" role="tab" aria-selected="' + (curKind === 'order' ? 'true' : 'false') + '">주문형</button>' +
+        '<button type="button" class="kind-btn' + (curKind === 'promo' ? ' on' : '') + '" data-action="pick-kind" data-kind="promo" role="tab" aria-selected="' + (curKind === 'promo' ? 'true' : 'false') + '">홍보형</button>' +
+      '</div>' +
+      '<input type="hidden" name="kind" id="st-kind" value="' + curKind + '">' +
+      '<p class="split-hint" id="kindHint">' + (curKind === 'promo' ? '홍보형 · 장바구니·결제·배송요청 없이 등급 홍보 홈페이지만 보여 줍니다.' : '주문형 · 배달·예약·출장·라이더 배차까지 기존 주문 홈페이지.') + '</p></div>';
+    var gradeField;
+    if (state.role === 'hq') {
+      gradeField = '<div class="field" id="st-gradeField"><span class="field-label">홍보 등급 (본사 전용)</span>' +
+        '<span class="select-wrap"><select id="st-grade" name="grade">' +
+          ['A', 'B', 'C'].map(function(g){ return '<option value="' + g + '"' + (curGrade === g ? ' selected' : '') + '>' + g + ' · ' + ({A: '고급형', B: '중급형', C: '일반형'}[g]) + '</option>'; }).join('') +
+        '</select><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>' +
+        '<p class="split-hint">A · 고급형(풀 모션) / B · 중급형(스크롤 리빌·갤러리) / C · 일반형(심플). 홍보형일 때 적용됩니다.</p></div>';
+    } else {
+      gradeField = '<div class="field"><span class="field-label">홍보 등급</span><div class="readonly-box"><span>' + esc(s.grade_label || ('C · 일반형')) + '</span><small>본사 전용 · 파트너 생성 시 기본 C · 일반형</small></div></div>';
+    }
+
     openOverlay(
       '<div class="overlay">' +
         '<form class="sheet" id="storeForm" novalidate>' +
@@ -2711,6 +2750,7 @@
             '<button type="button" class="icon-btn" data-action="close-modal" aria-label="닫기">' + ICO.close + '</button></div>' +
           '<div class="sheet-body">' +
             fieldHtml('st-name', '가맹점 이름', '<input id="st-name" name="name" type="text" maxlength="80" autocomplete="off" placeholder="예: 너구리대피소" value="' + esc(s.name) + '">', true) +
+            kindField + gradeField +
             '<div class="field"><span class="field-label">업종 템플릿 (30종) <em>*</em></span>' +
               '<div class="split-pick">' +
                 '<div class="split-col split-cat"><div class="split-head">업태</div><div class="cat-list" role="tablist" aria-label="업태">' + catBtns + '</div></div>' +
@@ -2742,7 +2782,7 @@
                 fieldHtml('st-expires', '만료일', '<input id="st-expires" name="expires_at" type="date" value="' + esc(s.expires_at || '') + '">') +
               '</div>' +
               '<button type="button" class="btn sm soft block-btn" data-action="form-extend-expiry" id="st-extendBtn">+ 1년 연장</button>' +
-              fieldHtml('st-domain', '연결 주소(도메인)', '<input id="st-domain" name="custom_domain" type="text" maxlength="120" autocomplete="off" placeholder="예: baroweb.kr" value="' + esc(s.custom_domain || '') + '">') +
+              fieldHtml('st-domain', '연결 주소(도메인)', '<input id="st-domain" name="custom_domain" type="text" maxlength="120" autocomplete="off" placeholder="예: station.kr" value="' + esc(s.custom_domain || '') + '">') +
             '</div>' +
             '<div class="field"><span class="field-label">판매·정산</span>' +
               '<div class="grid2">' +
@@ -3226,7 +3266,7 @@
       var url = canvas.toDataURL('image/png');
       var a = document.createElement('a');
       a.href = url;
-      a.download = 'baroweb-qr-' + s.id + '.png';
+      a.download = 'station-qr-' + s.id + '.png';
       a.style.display = 'none';
       document.body.appendChild(a);
       a.click();
@@ -3358,6 +3398,51 @@
     } else if (action === 'download-partner') {
       var da = findAgency(id);
       if (da) downloadPartner(da);
+    } else if (action === 'pick-kind') {
+      var kd = el.getAttribute('data-kind') === 'promo' ? 'promo' : 'order';
+      var kh = $('st-kind');
+      if (kh) kh.value = kd;
+      var kbtns = document.querySelectorAll('#storeForm .kind-btn');
+      for (var ki = 0; ki < kbtns.length; ki++) {
+        var kon = kbtns[ki].getAttribute('data-kind') === kd;
+        kbtns[ki].classList.toggle('on', kon);
+        kbtns[ki].setAttribute('aria-selected', kon ? 'true' : 'false');
+      }
+      var khint = $('kindHint');
+      if (khint) khint.textContent = kd === 'promo' ? '홍보형 · 장바구니·결제·배송요청 없이 등급 홍보 홈페이지만 보여 줍니다.' : '주문형 · 배달·예약·출장·라이더 배차까지 기존 주문 홈페이지.';
+    } else if (action === 'geo-locate-agency') {
+      var gbtn = el;
+      if (!navigator.geolocation) { toast('이 브라우저에서는 현재 위치를 찾을 수 없습니다.'); return; }
+      gbtn.disabled = true; gbtn.textContent = '현재 위치 찾는 중…';
+      navigator.geolocation.getCurrentPosition(function(pos){
+        var la = $('ag-lat'), ln = $('ag-lng');
+        if (la) la.value = Number(pos.coords.latitude).toFixed(6);
+        if (ln) ln.value = Number(pos.coords.longitude).toFixed(6);
+        gbtn.disabled = false; gbtn.textContent = '현재 위치 찍기';
+        toast('현재 위치 위도·경도를 채웠습니다.');
+      }, function(){
+        gbtn.disabled = false; gbtn.textContent = '현재 위치 찍기';
+        toast('위치 권한을 허용해 주세요.');
+      }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 });
+    } else if (action === 'hq-domain') {
+      var hqDom = (state.data.settings && state.data.settings.hq_domain) || '';
+      openOverlay(
+        '<div class="overlay">' +
+          '<form class="sheet" id="hqDomainForm" novalidate>' +
+            '<div class="sheet-head"><h3>본사 도메인 설정</h3>' +
+              '<button type="button" class="icon-btn" data-action="close-modal" aria-label="닫기">' + ICO.close + '</button></div>' +
+            '<div class="sheet-body">' +
+              '<div class="field"><label for="hqDomainInput">연결 도메인</label>' +
+                '<input id="hqDomainInput" name="hq_domain" type="text" maxlength="120" autocomplete="off" placeholder="예: station.co.kr" value="' + esc(hqDom) + '">' +
+                '<p class="split-hint">상용화 시 서버·SSL(HTTPS 인증서) 연결을 거쳐 이 도메인으로 본사·파트너·가맹점 주소가 열립니다. 지금은 저장만 되며 실제 연결은 서버 세팅이 필요합니다.</p></div>' +
+              '<p class="form-err" id="hqDomainErr" role="alert" hidden></p>' +
+            '</div>' +
+            '<div class="sheet-foot">' +
+              '<button type="button" class="btn soft" data-action="close-modal">취소</button>' +
+              '<button type="submit" class="btn primary" id="hqDomainSaveBtn">도메인 저장</button>' +
+            '</div>' +
+          '</form>' +
+        '</div>');
     } else if (action === 'create-store') {
       openStoreForm(null);
     } else if (action === 'edit-store') {
@@ -3635,6 +3720,24 @@
       submitPwForm(form);
       return;
     }
+    if (form.id === 'hqDomainForm') {
+      e.preventDefault();
+      var domInp = form.querySelector('#hqDomainInput');
+      var domErr = form.querySelector('#hqDomainErr');
+      var domVal = String(domInp ? domInp.value : '').trim();
+      var btnD = form.querySelector('#hqDomainSaveBtn');
+      if (domErr) { domErr.hidden = true; domErr.textContent = ''; }
+      if (btnD) btnD.disabled = true;
+      api('POST', 'api/hq/domain', { hq_domain: domVal }).then(function(){
+        closeModal();
+        toast('본사 연결 도메인을 저장했습니다.');
+        return refresh();
+      }).catch(function(err){
+        if (domErr) { domErr.textContent = err.message || '저장하지 못했습니다.'; domErr.hidden = false; }
+        if (btnD) btnD.disabled = false;
+      });
+      return;
+    }
     if (form.id === 'agencyForm' || form.id === 'storeForm' || form.id === 'menuForm') {
       e.preventDefault();
       if (state.busy) return;
@@ -3660,6 +3763,10 @@
           manager: String(fd.get('manager') || '').trim(),
           phone: String(fd.get('phone') || '').trim(),
           memo: String(fd.get('memo') || '').trim(),
+          grade: String(fd.get('grade') || 'B').toUpperCase(),
+          lat: String(fd.get('lat') || '').trim(),
+          lng: String(fd.get('lng') || '').trim(),
+          custom_domain: String(fd.get('custom_domain') || '').trim(),
           cover_image: (state.modal && state.modal.cover) || '',
           logo_image: (state.modal && state.modal.logo) || '',
           theme: (state.modal && state.modal.theme) || 'blue'
@@ -3701,6 +3808,7 @@
         var payloadS = {
           owner_id: stOwnerId.toLowerCase(),
           name: stName,
+          kind: String(fd.get('kind') || 'order'),
           template: String(fd.get('template') || ''),
           industry: String(fd.get('industry') || '').trim(),
           phone: String(fd.get('phone') || '').trim(),
@@ -3721,6 +3829,7 @@
           cover_image: state.modal && state.modal.cover !== undefined ? state.modal.cover : ''
         };
         if (stPw) payloadS.owner_pin = stPw;
+        if (state.role === 'hq') payloadS.grade = String(fd.get('grade') || 'C').toUpperCase();
         if (state.role === 'partner') payloadS.actor_agency_id = state.agencyId;
         else { var av = String(fd.get('agency_id') || ''); payloadS.agency_id = av ? Number(av) : null; }
         var btnS = form.querySelector('#submitBtn');

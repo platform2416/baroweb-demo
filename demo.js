@@ -1,5 +1,5 @@
 /* ============================================================================
-   바로웹 시연용 정적 데모 (GitHub Pages)
+   Station 시연용 정적 데모 (GitHub Pages)
    - 서버(Flask) 없이 화면이 그대로 돌아가도록 window.fetch 를 가로채
      /api/... 요청을 브라우저 안(in-memory + localStorage)에서 처리한다.
    - 실제 개인정보 없음. 아래 샘플은 모두 가상의 이름·번호다.
@@ -10,12 +10,28 @@
   window.__BW_DEMO__ = true;
 
   var DATA = window.BW_DEMO_DATA || { templates: [], categories: [], menus: {} };
-  var KEY = 'baroweb_demo_db_v1';
+  var KEY = 'baroweb_demo_db_v2';
   var TPL = {};
   for (var ti = 0; ti < DATA.templates.length; ti++) TPL[DATA.templates[ti].id] = DATA.templates[ti];
   var DEFAULT_SLOTS = DATA.defaultSlots || '10:00,11:00,13:00,14:00,15:00,16:00,17:00,18:00';
   var DEFAULT_CALLOUT = DATA.defaultCallout || '기본 출장비 20,000원 · 작업 전 견적 안내';
   var DEFAULT_DELIVERY = { fee: 3000, free_min: 20000, base_km: 2.0, extra_unit_m: 500, extra_fee: 500, max_km: 5.0 };
+  var GRADE_LABELS = { A: 'A · 고급형', B: 'B · 중급형', C: 'C · 일반형' };
+  var RIDER_RADIUS_KM = 3.0;
+  function gradeLabel(g) { return GRADE_LABELS[g] || GRADE_LABELS.C; }
+  function haversineKm(lat1, lng1, lat2, lng2) {
+    var R = 6371.0088, rad = Math.PI / 180;
+    var p1 = lat1 * rad, p2 = lat2 * rad, dp = (lat2 - lat1) * rad, dl = (lng2 - lng1) * rad;
+    var a = Math.sin(dp / 2) * Math.sin(dp / 2) + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2);
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
+  }
+  function parseCoord(v, lo, hi) {
+    var t = str(v);
+    if (t === '') return 0;
+    var n = parseFloat(t);
+    if (isNaN(n) || n < lo || n > hi) return null;
+    return Math.round(n * 1000000) / 1000000;
+  }
 
   /* ------------------------------------------------------------------ utils */
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
@@ -107,151 +123,19 @@
 
   function seed() {
     var now = nowStr();
-    var today = todayIso();
-    var purchased = '2026-03-02';
-    var base = function (o) {
-      return {
-        logo_image: '', cover_image: '', notice: '', closed_days: '',
-        delivery_fee: DEFAULT_DELIVERY.fee, free_delivery_min: DEFAULT_DELIVERY.free_min,
-        base_radius_km: DEFAULT_DELIVERY.base_km, extra_unit_m: DEFAULT_DELIVERY.extra_unit_m,
-        extra_fee: DEFAULT_DELIVERY.extra_fee, max_radius_km: DEFAULT_DELIVERY.max_km,
-        reserve_slots: DEFAULT_SLOTS, callout_fee: DEFAULT_CALLOUT, callout_area: '',
-        push_memo: '',
-        custom_domain: '', billing_memo: '', biz_owner: '', biz_number: '',
-        owner_id: '', owner_pin: '1234', purchased_at: purchased, expires_at: addYear(purchased),
-        company: '', created_at: now, updated_at: now
-      };
-    };
-    function store(o) {
-      var s = base(o);
-      for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) s[k] = o[k];
-      return s;
-    }
-
+    // 2026-12-19 초기화 — '나는단골이다' 파트너 1곳만 남기고 가맹점·주문·라이더 0건으로 깨끗이 시작
     var agencies = [
       {
-        id: 1, name: '한빛파트너', region: '서울 강남·서초', manager: '이한빛', phone: '010-0000-1001',
-        memo: '강남·서초 지역 담당 파트너 (시연용 가상 데이터)', cover_image: '', logo_image: '',
-        theme: 'blue', login_id: 'pt1001', partner_pin: '111111', status: 'active', created_at: now, updated_at: now
-      },
-      {
-        id: 2, name: '새봄파트너', region: '경기 성남·분당', manager: '박새봄', phone: '010-0000-1002',
-        memo: '성남·분당 지역 담당 파트너 (시연용 가상 데이터)', cover_image: '', logo_image: '',
-        theme: 'emerald', login_id: 'pt1002', partner_pin: '222222', status: 'active', created_at: now, updated_at: now
+        id: 1, name: '나는단골이다', region: '전국', manager: '', phone: '1688-1825',
+        memo: '지역 가게 홍보·주문 홈페이지를 만드는 파트너', cover_image: '', logo_image: '',
+        theme: 'blue', custom_domain: '', grade: 'B', lat: 37.5665, lng: 126.9780,
+        login_id: 'pt1001', partner_pin: '111111', status: 'active', created_at: now, updated_at: now
       }
     ];
-
-    var stores = [
-      store({
-        id: 1, name: '청담분식', industry: '한식·분식', template: 'korean', agency_id: 1, status: 'active',
-        owner_id: 'st1001', owner_pin: '111111',
-        phone: '010-0000-2001', region: '서울 강남구 청담동', address: '서울 강남구 청담동 00-0 1층',
-        tagline: '매일 아침 직접 끓이는 국물, 청담동 점심',
-        description: '떡볶이·김밥·라볶이를 매일 아침 직접 만들어 내는 동네 분식집입니다.',
-        hours: '매일 10:00 ~ 21:00 (브레이크 15:00~16:30)',
-        price_note: '모든 메뉴 현장 결제 · 포장 주문도 환영합니다.',
-        notice: '점심 12시~1시는 주문이 몰립니다. 20분 정도 여유 있게 주문해 주세요.',
-        closed_days: '매주 일요일',
-        menu: menuOf([
-          ['떡볶이', '직접 만든 고추장 양념, 쌀떡 사용', 4500],
-          ['김밥', '당일 아침 조리한 재료로 말아 드립니다', 4000],
-          ['라볶이', '떡볶이 + 라면사리 + 삶은 계란', 6000],
-          ['순대', '돼지창 순대, 소금·양념장 제공', 5000],
-          ['어묵국', '사각 어묵 4장, 국물 리필 가능', 2000]
-        ]),
-        sale_price: 300000, domain_cost: 15000, biz_owner: '정청담', biz_number: '000-00-00001',
-        billing_memo: '연 결제 (시연용)'
-      }),
-      store({
-        id: 2, name: '다온헤어', industry: '미용·헤어', template: 'hair', agency_id: 1, status: 'active',
-        owner_id: 'st1002', owner_pin: '222222',
-        phone: '010-0000-2002', region: '서울 서초구 반포동', address: '서울 서초구 반포대로 00, 2층',
-        tagline: '차분하게, 오래 가는 스타일',
-        description: '1:1 예약제로 운영합니다. 상담 후 시술을 시작합니다.',
-        hours: '화~일 10:00 ~ 20:00', price_note: '시술 전 상담으로 정확한 금액을 안내합니다.',
-        notice: '예약 시간 10분 전에 도착해 주시면 좋습니다.',
-        closed_days: '매주 월요일',
-        menu: menuOf([
-          ['컷', '상담 후 커트 · 샴푸 포함', 25000],
-          ['펌', '모발 상태에 맞춘 펌', 80000],
-          ['염색', '새치 커버 · 전체 염색', 70000],
-          ['클리닉', '손상 모발 집중 케어', 50000]
-        ]),
-        sale_price: 350000, domain_cost: 0, biz_owner: '한가온', biz_number: '000-00-00002'
-      }),
-      store({
-        id: 3, name: '수도브라더스 설비', industry: '하수구·배관', template: 'pipe', agency_id: 2, status: 'active',
-        owner_id: 'st1003', owner_pin: '333333',
-        phone: '010-0000-2003', region: '경기 성남시 분당구', address: '경기 성남시 분당구 판교로 00',
-        tagline: '막힌 하수구·싱크대, 30분 내 출동',
-        description: '못 뚫으면 출장비 0원. 작업 전 정확한 견적을 먼저 안내드립니다.',
-        hours: '연중무휴 24시간', price_note: '기본 통수 6~8만 · 고압세척 15~25만 (부가세 포함)',
-        notice: '급한 일은 전화가 가장 빠릅니다.',
-        menu: menuOf([
-          ['하수구 통수', '싱크대·욕실 배관 통수', 80000],
-          ['변기 통수', '변기 막힘 해소', 70000],
-          ['고압 세척', '배관 내부 고압 세척', 180000]
-        ]),
-        sale_price: 280000, domain_cost: 15000, biz_owner: '서도현', biz_number: '000-00-00003',
-        callout_fee: '기본 출장비 20,000원 · 작업 전 견적 안내', callout_area: '성남·분당·판교'
-      }),
-      store({
-        id: 4, name: '정성세차', industry: '자동차·세차', template: 'carwash', agency_id: null, status: 'active',
-        owner_id: 'st1004', owner_pin: '444444',
-        phone: '010-0000-2004', region: '서울 송파구', address: '서울 송파구 올림픽로 00',
-        tagline: '손세차 한 대를 40분, 끝까지 정성으로',
-        description: '본사 직영 매장입니다. 예약제로 대기 없이 이용하실 수 있습니다.',
-        hours: '매일 09:00 ~ 19:00', price_note: '차량 크기에 따라 금액이 달라질 수 있습니다.',
-        menu: menuOf([
-          ['손세차', '외부 손세차 · 실내 청소', 30000],
-          ['실내 크리닝', '시트·매트·트렁크 청소', 70000],
-          ['유리막 코팅', '6개월 유지 코팅', 150000]
-        ]),
-        sale_price: 250000, domain_cost: 0, biz_owner: '', biz_number: '',
-        billing_memo: '본사 직영 (시연용)'
-      })
-    ];
-
-    // 점주 접수판이 비어 보이지 않도록 오늘 주문 몇 건을 미리 넣어 둔다.
-    var orders = [
-      {
-        id: 1, store_id: 1, order_no: '주문 001', customer_name: '홍길동', customer_phone: '010-0000-9001',
-        address: '서울 강남구 청담동 00-0 3층', delivery_mode: 'delivery', order_type: 'cash',
-        items: [{ menu_id: 'm0', name: '떡볶이', price: 4500, qty: 2 }, { menu_id: 'm1', name: '김밥', price: 4000, qty: 3 }],
-        subtotal: 21000, delivery_fee: 0, distance_km: 1.2, reserve_date: '', reserve_time: '', photo: '',
-        total: 21000, memo: '떡볶이 덜 맵게 부탁드려요', status: 'completed', cancel_reason: '',
-        is_test: false, created_at: today + ' 11:42:10', confirmed_at: today + ' 11:43:02',
-        completed_at: today + ' 12:05:44', cancelled_at: ''
-      },
-      {
-        id: 2, store_id: 1, order_no: '주문 002', customer_name: '성춘향', customer_phone: '010-0000-9002',
-        address: '', delivery_mode: 'pickup', order_type: 'card',
-        items: [{ menu_id: 'm2', name: '라볶이', price: 6000, qty: 1 }, { menu_id: 'm4', name: '어묵국', price: 2000, qty: 2 }],
-        subtotal: 10000, delivery_fee: 0, distance_km: 0, reserve_date: '', reserve_time: '', photo: '',
-        total: 10000, memo: '포장', status: 'confirmed', cancel_reason: '',
-        is_test: false, created_at: today + ' 12:31:55', confirmed_at: today + ' 12:32:30',
-        completed_at: '', cancelled_at: ''
-      },
-      {
-        id: 3, store_id: 1, order_no: '주문 003', customer_name: '임꺽정', customer_phone: '010-0000-9003',
-        address: '서울 강남구 삼성로 00 2층', delivery_mode: 'delivery', order_type: 'cash',
-        items: [{ menu_id: 'm0', name: '떡볶이', price: 4500, qty: 1 }, { menu_id: 'm3', name: '순대', price: 5000, qty: 1 }],
-        subtotal: 9500, delivery_fee: 3500, distance_km: 2.6, reserve_date: '', reserve_time: '', photo: '',
-        total: 13000, memo: '', status: 'new', cancel_reason: '',
-        is_test: false, created_at: today + ' 13:05:18', confirmed_at: '', completed_at: '', cancelled_at: ''
-      }
-    ];
-
-    for (var oi = 0; oi < orders.length; oi++) {
-      orders[oi].dispatch_status = orders[oi].status === 'completed' ? 'done' : '';
-      orders[oi].rider_key = ''; orders[oi].rider_name = '';
-      orders[oi].dispatch_requested_at = ''; orders[oi].assigned_at = '';
-      orders[oi].picked_at = ''; orders[oi].delivered_at = ''; orders[oi].push_memo = '';
-    }
     return {
-      agencies: agencies, stores: stores, orders: orders,
-      settings: { hq_pin: '0000' },
-      seq: { agency: 2, store: 4, order: 3 }
+      agencies: agencies, stores: [], orders: [], riders: [],
+      settings: { hq_pin: '0000', hq_domain: '', seed_version: 'station-1' },
+      seq: { agency: 1, store: 0, order: 0, rider: 0 }
     };
   }
 
@@ -341,8 +225,22 @@
   }
   function migrateNewFields() {
     var i;
+    if (!Array.isArray(DB.riders)) DB.riders = [];
+    if (!DB.settings) DB.settings = { hq_pin: '0000' };
+    if (DB.settings.hq_domain === undefined) DB.settings.hq_domain = '';
+    if (!DB.seq) DB.seq = { agency: 1, store: 0, order: 0, rider: 0 };
+    if (DB.seq.rider === undefined) DB.seq.rider = 0;
+    for (i = 0; i < DB.agencies.length; i++) {
+      var ag = DB.agencies[i];
+      if (ag.grade === undefined) ag.grade = 'B';
+      if (ag.lat === undefined) ag.lat = 0;
+      if (ag.lng === undefined) ag.lng = 0;
+      if (ag.custom_domain === undefined) ag.custom_domain = '';
+    }
     for (i = 0; i < DB.stores.length; i++) {
       if (DB.stores[i].push_memo === undefined) DB.stores[i].push_memo = '';
+      if (DB.stores[i].kind === undefined) DB.stores[i].kind = 'order';
+      if (DB.stores[i].grade === undefined) DB.stores[i].grade = 'C';
     }
     for (i = 0; i < DB.orders.length; i++) {
       var o = DB.orders[i];
@@ -391,6 +289,8 @@
       theme: a.theme || 'blue', has_cover: !!a.cover_image, has_logo: !!a.logo_image,
       status: a.status, store_count: total, active_store_count: active,
       login_id: a.login_id || '',
+      custom_domain: a.custom_domain || '', grade: a.grade || 'B', grade_label: gradeLabel(a.grade || 'B'),
+      lat: Number(a.lat || 0), lng: Number(a.lng || 0),
       sales_page_size: 18000 + (a.name || '').length * 40,
       created_at: a.created_at, updated_at: a.updated_at
     };
@@ -407,6 +307,8 @@
       agency_id: s.agency_id === undefined ? null : s.agency_id,
       agency_name: ag ? ag.name : '본사 직영',
       status: s.status, effective_status: eff[0], paused_by: eff[1],
+      kind: s.kind || 'order', kind_label: (s.kind === 'promo') ? '홍보형' : '주문형',
+      grade: s.grade || 'C', grade_label: gradeLabel(s.grade || 'C'),
       phone: s.phone || '', region: s.region || '', address: s.address || '',
       tagline: s.tagline || '', description: s.description || '', hours: s.hours || '',
       price_note: s.price_note || '', menu: menu, menu_count: menu.length,
@@ -481,7 +383,9 @@
         stores: stores.length, stores_active: activeStores, stores_paused: stores.length - activeStores,
         direct_stores: stores.filter(function (s) { return s.agency_id === null || s.agency_id === undefined; }).length
       },
-      templates: DATA.templates, categories: DATA.categories
+      templates: DATA.templates, categories: DATA.categories,
+      grades: [{ id: 'A', label: GRADE_LABELS.A }, { id: 'B', label: GRADE_LABELS.B }, { id: 'C', label: GRADE_LABELS.C }],
+      settings: { hq_domain: (DB.settings && DB.settings.hq_domain) || '' }
     };
   }
 
@@ -637,6 +541,13 @@
       return ok({ ok: true, hq_pin_is_default: np === '0000' });
     }
 
+    if (path === 'api/hq/domain' && method === 'POST') {
+      var hdom = str('hq_domain' in body ? body.hq_domain : body.domain);
+      if (hdom.length > 120) return fail('연결 도메인은 120자 이내로 입력해 주세요.', 400);
+      DB.settings.hq_domain = hdom; saveDb();
+      return ok({ ok: true, settings: { hq_domain: hdom } });
+    }
+
     /* ---- 파트너 ---- */
     if ((m = /^api\/(?:agencies|partners)$/.exec(path)) && method === 'POST') {
       var name = str(body.name);
@@ -656,10 +567,17 @@
       if (loginIdTaken('login_id', loginId)) return fail('이미 사용 중인 파트너 아이디입니다.', 409);
       if (!agPass) return fail('파트너 비밀번호를 입력해 주세요.', 400);
       if (!validPassword(agPass)) return fail('파트너 비밀번호는 공백 없이 4~20자로 입력해 주세요.', 400);
+      var agGrade = str(body.grade).toUpperCase() || 'B';
+      if (['A', 'B', 'C'].indexOf(agGrade) < 0) return fail('홍보 등급은 A·B·C 중 하나여야 합니다.', 400);
+      var agLat = parseCoord(body.lat, -90, 90), agLng = parseCoord(body.lng, -180, 180);
+      if (agLat === null || agLng === null) return fail('기준 좌표(위도·경도)를 확인해 주세요.', 400);
+      var agDom = str(body.custom_domain);
+      if (agDom.length > 120) return fail('연결 도메인은 120자 이내로 입력해 주세요.', 400);
       var ag = {
         id: ++DB.seq.agency, name: name, region: str(body.region), manager: str(body.manager),
         phone: str(body.phone), memo: str(body.memo),
         cover_image: decor.cover_image || '', logo_image: decor.logo_image || '', theme: decor.theme || 'blue',
+        custom_domain: agDom, grade: agGrade, lat: agLat, lng: agLng,
         login_id: loginId, partner_pin: agPass, status: 'active', created_at: now, updated_at: now
       };
       DB.agencies.push(ag); saveDb();
@@ -696,6 +614,26 @@
       if ('cover_image' in body) upd.cover_image = dec.cover_image;
       if ('logo_image' in body) upd.logo_image = dec.logo_image;
       if ('theme' in body) upd.theme = dec.theme;
+      if (str(body.actor).toLowerCase() === 'partner') {
+        var blockedA = ['grade', 'lat', 'lng', 'custom_domain'];
+        for (var bi = 0; bi < blockedA.length; bi++) {
+          if (blockedA[bi] in body && str(body[blockedA[bi]]) !== '' && str(body[blockedA[bi]]) !== '0') {
+            return fail('홍보 등급·기준 좌표·연결 도메인은 본사만 변경할 수 있습니다.', 403);
+          }
+        }
+      }
+      if ('grade' in body) {
+        var ngA = str(body.grade).toUpperCase();
+        if (['A', 'B', 'C'].indexOf(ngA) < 0) return fail('홍보 등급은 A·B·C 중 하나여야 합니다.', 400);
+        upd.grade = ngA;
+      }
+      if ('lat' in body) { var nlat = parseCoord(body.lat, -90, 90); if (nlat === null) return fail('기준 위도를 확인해 주세요.', 400); upd.lat = nlat; }
+      if ('lng' in body) { var nlng = parseCoord(body.lng, -180, 180); if (nlng === null) return fail('기준 경도를 확인해 주세요.', 400); upd.lng = nlng; }
+      if ('custom_domain' in body) {
+        var ndom = str(body.custom_domain);
+        if (ndom.length > 120) return fail('연결 도메인은 120자 이내로 입력해 주세요.', 400);
+        upd.custom_domain = ndom;
+      }
       if ('name' in upd) {
         if (!upd.name) return fail('파트너 이름을 입력해 주세요.', 400);
         if (upd.name.length > 60) return fail('파트너 이름은 60자 이내로 입력해 주세요.', 400);
@@ -917,12 +855,113 @@
       });
     }
 
+    /* ---- 라이더 회원가입 · 로그인 · 내 정보 · 반경 3km 매칭 ---- */
+    function riderPublic(r, ag) {
+      return {
+        id: r.id, login_id: r.login_id, name: r.name, phone: r.phone || '',
+        agency_id: r.agency_id, agency_name: ag ? ag.name : '', agency_phone: ag ? (ag.phone || '') : '',
+        app_name: r.app_name || '', lat: Number(r.lat || 0), lng: Number(r.lng || 0),
+        distance_km: Math.round(Number(r.distance_km || 0) * 100) / 100,
+        rider_key: 'rider:' + r.id, status: r.status || 'active',
+        created_at: r.created_at, updated_at: r.updated_at
+      };
+    }
+    function findRider(id) {
+      for (var i = 0; i < DB.riders.length; i++) if (DB.riders[i].id === Number(id)) return DB.riders[i];
+      return null;
+    }
+    if (path === 'api/riders/nearby' && method === 'GET') {
+      var qstr = String((typeof location !== 'undefined' ? location.search : '') || '');
+      var nlat = parseCoord(body.lat, -90, 90), nlng = parseCoord(body.lng, -180, 180);
+      if (str(body.lat) === '' || str(body.lng) === '' || nlat === null || nlng === null) return fail('현재 위치(GPS)를 확인할 수 없습니다.', 400);
+      var plist = [];
+      for (var pi = 0; pi < DB.agencies.length; pi++) {
+        var pa = DB.agencies[pi];
+        if (pa.status !== 'active') continue;
+        var rlat = Number(pa.lat || 0), rlng = Number(pa.lng || 0);
+        if (rlat === 0 && rlng === 0) continue;
+        var dkm = haversineKm(nlat, nlng, rlat, rlng);
+        if (dkm <= RIDER_RADIUS_KM + 1e-9) {
+          plist.push({ id: pa.id, name: pa.name, region: pa.region || '', phone: pa.phone || '', distance_km: Math.round(dkm * 100) / 100 });
+        }
+      }
+      plist.sort(function (a, b) { return a.distance_km - b.distance_km; });
+      return ok({ ok: true, radius_km: RIDER_RADIUS_KM, partners: plist, message: plist.length ? '' : '반경 3km 이내에 가입할 수 있는 파트너가 없습니다.' });
+    }
+    if (path === 'api/rider/signup' && method === 'POST') {
+      var sLid = str(body.login_id).toLowerCase(), sPw = str(body.password), sName = str(body.name), sPhone = str(body.phone), sApp = str(body.app_name);
+      if (!sName) return fail('이름을 입력해 주세요.', 400);
+      if (sName.length > 20) return fail('이름은 20자 이내로 입력해 주세요.', 400);
+      if (!sPhone) return fail('전화번호를 입력해 주세요.', 400);
+      if (!validLoginId(sLid)) return fail('아이디는 영문 소문자·숫자 3~20자로 입력해 주세요.', 400);
+      if (!validPassword(sPw)) return fail('비밀번호는 공백 없이 4~20자로 입력해 주세요.', 400);
+      if (!sApp) return fail('어플 이름을 설정해 주세요 (최초 1회만 가능)', 400);
+      if (sApp.length > 20) return fail('어플 이름은 20자 이내로 입력해 주세요.', 400);
+      var slat = parseCoord(body.lat, -90, 90), slng = parseCoord(body.lng, -180, 180);
+      if (str(body.lat) === '' || str(body.lng) === '' || slat === null || slng === null) return fail('현재 위치(GPS)를 확인할 수 없습니다.', 400);
+      for (var ri = 0; ri < DB.riders.length; ri++) {
+        if (String(DB.riders[ri].login_id || '').toLowerCase() === sLid) return fail('이미 사용 중인 라이더 아이디입니다.', 409);
+      }
+      var sag = findAgency(Number(body.agency_id));
+      if (!sag || sag.status !== 'active') return fail('소속 파트너(대리점)를 선택해 주세요.', 400);
+      var saleLat = Number(sag.lat || 0), saleLng = Number(sag.lng || 0);
+      if (saleLat === 0 && saleLng === 0) return fail('이 파트너는 기준 좌표가 없어 반경 3km 매칭을 할 수 없습니다.', 400);
+      var sdist = haversineKm(slat, slng, saleLat, saleLng);
+      if (sdist > RIDER_RADIUS_KM + 1e-9) return fail('현재 위치에서 반경 3km 이내에 있는 파트너만 선택할 수 있습니다.', 400);
+      var rnow = nowStr();
+      var nr = { id: ++DB.seq.rider, login_id: sLid, password: sPw, name: sName, phone: sPhone, agency_id: sag.id, app_name: sApp,
+        lat: slat, lng: slng, distance_km: Math.round(sdist * 100) / 100, status: 'active', created_at: rnow, updated_at: rnow };
+      DB.riders.push(nr); saveDb();
+      return ok({ ok: true, rider: riderPublic(nr, sag) }, 201);
+    }
+    if (path === 'api/rider/login' && method === 'POST') {
+      var lLid = str(body.login_id).toLowerCase(), lLpw = str(body.password), lr = null;
+      for (var li = 0; li < DB.riders.length; li++) {
+        if (lLid && String(DB.riders[li].login_id || '').toLowerCase() === lLid) { lr = DB.riders[li]; break; }
+      }
+      if (!lr || !lLpw || lLpw !== str(lr.password)) return { status: 200, data: { ok: false, wrong_pin: true, message: '라이더 아이디 또는 비밀번호가 맞지 않습니다.' } };
+      var lag = findAgency(lr.agency_id);
+      if (lr.status !== 'active' || !lag || lag.status !== 'active') return fail('정지된 파트너의 라이더는 로그인할 수 없습니다.', 409, { paused: true });
+      return ok({ ok: true, rider: riderPublic(lr, lag) });
+    }
+    if ((m = /^api\/riders\/(\d+)$/.exec(path))) {
+      var rrow = findRider(Number(m[1]));
+      if (!rrow) return fail('라이더를 찾을 수 없습니다.', 404);
+      if (method === 'GET') return ok({ ok: true, rider: riderPublic(rrow, findAgency(rrow.agency_id)) });
+      if (method === 'PATCH') {
+        if ('app_name' in body && str(body.app_name) && str(body.app_name) !== (rrow.app_name || '')) return fail('어플 이름은 최초 1회만 설정할 수 있습니다.', 403);
+        var chg = {};
+        if ('phone' in body) {
+          var nph = str(body.phone);
+          if (!nph) return fail('전화번호를 입력해 주세요.', 400);
+          if (nph.length > 30) return fail('전화번호는 30자 이내로 입력해 주세요.', 400);
+          chg.phone = nph;
+        }
+        if ('new_password' in body && str(body.new_password)) {
+          if (str(body.current_password) !== str(rrow.password)) return { status: 200, data: { ok: false, wrong_pin: true, message: '현재 비밀번호가 맞지 않습니다.' } };
+          var npw = str(body.new_password);
+          if (!validPassword(npw)) return fail('새 비밀번호는 공백 없이 4~20자로 입력해 주세요.', 400);
+          chg.password = npw;
+        }
+        if (!Object.keys(chg).length) return fail('변경할 내용이 없습니다.', 400);
+        for (var ck in chg) rrow[ck] = chg[ck];
+        rrow.updated_at = nowStr(); saveDb();
+        return ok({ ok: true, rider: riderPublic(rrow, findAgency(rrow.agency_id)) });
+      }
+    }
     if (path === 'api/rider/calls' && method === 'GET') {
       var calls = [];
+      var ridQ = /[?&]rider_id=(\d+)/.exec(String((typeof location !== 'undefined' ? location.search : '') || ''));
+      var filterRider = null;
+      if (body && body.rider_id !== undefined && body.rider_id !== '') filterRider = findRider(Number(body.rider_id));
+      else if (ridQ) filterRider = findRider(Number(ridQ[1]));
       for (var rc = 0; rc < DB.orders.length; rc++) {
         var ro = DB.orders[rc];
         if (['waiting', 'assigned', 'picked_up'].indexOf(ro.dispatch_status || '') < 0) continue;
         var rst = findStore(ro.store_id);
+        if (filterRider) {
+          if (!rst || rst.agency_id !== filterRider.agency_id) continue;
+        }
         var rc2 = clone(ro);
         rc2.store_name = rst ? rst.name : '';
         rc2.store_phone = rst ? (rst.phone || '') : '';
@@ -940,6 +979,14 @@
       var action = str(body.action).toLowerCase();
       var rkey = str(body.rider_key).slice(0, 80);
       var rname = str(body.rider_name).slice(0, 40) || '기사';
+      if (body.rider_id !== undefined && body.rider_id !== null && body.rider_id !== '') {
+        var drr = findRider(Number(body.rider_id));
+        if (!drr) return fail('라이더를 찾을 수 없습니다.', 404);
+        var drst = findStore(dord.store_id);
+        if (!drst || drst.agency_id !== drr.agency_id) return fail('본인 소속 파트너 산하 가맹점의 배송요청만 처리할 수 있습니다.', 403);
+        rkey = 'rider:' + drr.id;
+        rname = drr.name || '기사';
+      }
       var dnow = nowStr();
       var ds = dord.dispatch_status || '';
       if (action === 'request') {
@@ -1035,6 +1082,13 @@
     }
     var status = str(body.status).toLowerCase() || 'active';
     if (status !== 'active' && status !== 'paused') return fail('운영 상태는 active 또는 paused 여야 합니다.', 400);
+    var rawKind = str(body.kind).toLowerCase();
+    var kind = (rawKind === 'promo' || rawKind === '홍보형' || rawKind === 'promotion') ? 'promo' : ((rawKind === '' || rawKind === 'order' || rawKind === '주문형') ? 'order' : null);
+    if (!kind) return fail('가맹점 유형은 주문형 또는 홍보형이어야 합니다.', 400);
+    var isPartnerActor = !(body.actor_agency_id === undefined || body.actor_agency_id === null || body.actor_agency_id === '');
+    var grade = str(body.grade).toUpperCase();
+    if (isPartnerActor) grade = 'C';
+    else if (['A', 'B', 'C'].indexOf(grade) < 0) grade = 'C';
 
     var menu = (Array.isArray(body.menu) && body.menu.length) ? normMenu(body.menu) : normMenu((DATA.menus && DATA.menus[template]) || []);
     var ownerId = str(body.owner_id || body.ownerId || body.login_id).toLowerCase();
@@ -1068,6 +1122,7 @@
     var now = nowStr();
     var rec = {
       id: ++DB.seq.store, name: name, industry: industry, template: template, agency_id: agencyId,
+      kind: kind, grade: grade,
       status: status, phone: str(body.phone), region: str(body.region), address: str(body.address),
       tagline: str(body.tagline), description: str(body.description), hours: str(body.hours),
       price_note: str(body.price_note), menu: menu,
@@ -1124,6 +1179,22 @@
       var st = str(body.status).toLowerCase();
       if (st !== 'active' && st !== 'paused') return fail('운영 상태는 active 또는 paused 여야 합니다.', 400);
       upd.status = st;
+    }
+    if ('kind' in body) {
+      var rkind = str(body.kind).toLowerCase();
+      if (rkind === 'promo' || rkind === '홍보형' || rkind === 'promotion') upd.kind = 'promo';
+      else if (rkind === 'order' || rkind === '주문형') upd.kind = 'order';
+      else return fail('가맹점 유형은 주문형 또는 홍보형이어야 합니다.', 400);
+    }
+    if ('grade' in body) {
+      var ngrade = str(body.grade).toUpperCase();
+      var isPActor = !(actor === undefined || actor === null || actor === '');
+      if (isPActor) {
+        if (ngrade !== (s.grade || 'C')) return fail('홍보 등급 지정·변경은 본사만 할 수 있습니다.', 403);
+      } else {
+        if (['A', 'B', 'C'].indexOf(ngrade) < 0) return fail('홍보 등급은 A·B·C 중 하나여야 합니다.', 400);
+        upd.grade = ngrade;
+      }
     }
     if ('cover_image' in body) {
       var cover = str(body.cover_image);
@@ -1211,6 +1282,7 @@
     var ag = s.agency_id ? findAgency(s.agency_id) : null;
     var eff = effective(s, ag);
     if (eff[0] === 'paused') return fail('운영이 일시 중지된 가맹점은 주문을 받을 수 없습니다.', 409, { paused: true, paused_by: eff[1] });
+    if ((s.kind || 'order') === 'promo') return fail('홍보형 가맹점은 주문·예약을 받지 않습니다.', 400);
     var tpl = TPL[s.template] || { biz_type: 'delivery' };
     var biz = tpl.biz_type || 'delivery';
     var menu = s.menu || [];
@@ -1425,6 +1497,7 @@
       }
       if (/\/(hq|partner|store|guest|rider)\/$/.test(p)) assetBase = '../';
     } catch (e) {}
+    if ((s.kind || 'order') === 'promo') return promoPage(s, s.grade || 'C', false);
     var tpl = TPL[s.template] || DATA.templates[0] || { accent: '#2563eb', biz_type: 'delivery' };
     var accent = tpl.accent || '#2563eb';
     var biz = tpl.biz_type || 'delivery';
@@ -1592,59 +1665,214 @@
       '<div class="b">운영 일시 중지 · ' + who + ' 설정</div></div></body></html>';
   }
 
+  /* ------------------------------------------------------- 홍보형(2분할) A/B/C 등급 페이지 */
+  var PROMO_SERVICES = [
+    ['가게 홈페이지 · 30종 업종 템플릿', 'QR 한 장으로 손님이 바로 주문·예약', '홈페이지'],
+    ['실시간 주문 접수판', '주문 알림 · 접수 확인 · 처리 완료까지 한 화면', '주문'],
+    ['라이더 배차 연동', '배송요청 → 배차 → 픽업 → 완료까지 자동', '배차'],
+    ['홍보형 하이엔드 홈페이지', 'A · B · C 등급 모션 홈페이지로 가게를 돋보이게', '홍보'],
+    ['예약 · 출장 요청', '미용·세차·수리 업종은 예약/출장 접수로 전환', '예약'],
+    ['매장 QR · 바로가기 앱', '손님 폰 홈 화면에 가게 이름으로 바로가기 설치', '앱']
+  ];
+  function promoQrUrl(isPartner, id) {
+    try {
+      if (isPartner) return window.BW_DEMO_PARTNER_URL ? window.BW_DEMO_PARTNER_URL(id) : '';
+      return window.BW_DEMO_URL ? window.BW_DEMO_URL(id) : '';
+    } catch (e) { return ''; }
+  }
+  function promoCtx(s, isPartner) {
+    var name = str(s.name) || (isPartner ? '파트너' : '가게');
+    var phone = str(s.phone), tel = phone.replace(/[^0-9+]/g, '');
+    var cover = str(s.cover_image).indexOf('data:image/') === 0 ? s.cover_image : '';
+    var logo = str(s.logo_image).indexOf('data:image/') === 0 ? s.logo_image : '';
+    var items = [];
+    if (isPartner) {
+      for (var pi = 0; pi < PROMO_SERVICES.length; pi++) items.push({ name: PROMO_SERVICES[pi][0], desc: PROMO_SERVICES[pi][1], price: 0, image: '', tag: PROMO_SERVICES[pi][2] });
+    } else {
+      var menu = s.menu || [];
+      for (var mi = 0; mi < menu.length; mi++) {
+        var img = str(menu[mi].image).indexOf('data:image/') === 0 ? menu[mi].image : '';
+        items.push({ name: menu[mi].name, desc: menu[mi].desc || '', price: Number(menu[mi].price || 0), image: img, tag: '' });
+      }
+    }
+    var region = str(s.region), address = str(s.address);
+    return {
+      name: name, e_name: esc(name), phone: phone, e_phone: esc(phone), tel: tel,
+      region: region, e_region: esc(region), address: address, e_address: esc(address),
+      tagline: str(s.tagline) || (isPartner ? str(s.memo) : ''), description: str(s.description),
+      hours: str(s.hours), closed_days: str(s.closed_days), notice: str(s.notice), price_note: str(s.price_note),
+      cover: cover, logo: logo, items: items, isPartner: isPartner,
+      qr_url: promoQrUrl(isPartner, s.id),
+      naver_map: 'https://map.naver.com/p/search/' + encodeURIComponent(address || (name + ' ' + region)),
+      kakao_map: 'https://map.kakao.com/link/search/' + encodeURIComponent(name + ' ' + region),
+      biz_owner: str(s.biz_owner), biz_number: str(s.biz_number)
+    };
+  }
+  function promoLogo(c) { return c.logo ? '<img src="' + esc(c.logo) + '" alt="' + c.e_name + ' 로고">' : ''; }
+  function promoFoot(c) {
+    var parts = [c.e_name];
+    if (c.biz_owner) parts.push('대표 ' + esc(c.biz_owner));
+    if (c.biz_number) parts.push('사업자등록번호 ' + esc(c.biz_number));
+    var out = parts.join(' · ');
+    if (c.e_address) out += '<br>' + c.e_address;
+    if (c.e_phone) out += (out.indexOf('<br>') >= 0 ? ' · ' : '<br>') + c.e_phone;
+    return out;
+  }
+  function promoQrCanvas(c) {
+    return '<canvas class="qr-cv" data-qr="' + esc(c.qr_url || (c.name + ' ' + c.phone)) + '" width="320" height="320" aria-label="' + c.e_name + ' QR 코드" style="width:100%;height:100%;display:block;border-radius:8px"></canvas>';
+  }
+  function promoTelBtn(c, cls, label) {
+    return c.tel ? '<a class="btn ' + cls + '" href="tel:' + esc(c.tel) + '">' + label + '</a>' : '<a class="btn ' + cls + '" href="#info">' + label + '</a>';
+  }
+  function promoItemsHtml(c, mode) {
+    var out = [], items = c.items, i, it;
+    if (mode === 'list') {
+      if (!items.length) return '<p class="empty">등록된 메뉴가 없습니다.</p>';
+      for (i = 0; i < items.length; i++) {
+        it = items[i];
+        out.push('<div class="pl-row"><div class="pl-main"><b>' + esc(it.name) + '</b>' + (it.desc ? '<p>' + esc(it.desc) + '</p>' : '') + '</div><span class="pl-price">' + (it.price ? won(it.price) : '상담 후 안내') + '</span></div>');
+      }
+      return out.join('');
+    }
+    if (mode === 'gallery') {
+      if (!items.length) return '<p class="empty">등록된 항목이 없습니다.</p>';
+      for (i = 0; i < items.length && i < 12; i++) {
+        it = items[i];
+        var gm = it.image ? '<img src="' + esc(it.image) + '" alt="' + esc(it.name) + '">' : '<span class="gv-char">' + esc(String(it.name).slice(0, 1)) + '</span>';
+        var gp = (it.price || !it.tag) ? '<span class="gv-price">' + (it.price ? won(it.price) : '상담') + '</span>' : '';
+        out.push('<article class="gv-card reveal" data-card="' + i + '"><div class="gv-media g-m' + (i % 6) + '">' + gm + '</div><div class="gv-body"><span class="gv-tag">' + esc(it.tag || ('0' + (i + 1))) + '</span><b>' + esc(it.name) + '</b>' + (it.desc ? '<p>' + esc(it.desc) + '</p>' : '') + gp + '</div></article>');
+      }
+      return out.join('');
+    }
+    if (!items.length) return '';
+    for (i = 0; i < items.length && i < 8; i++) {
+      it = items[i];
+      var am = it.image ? '<img src="' + esc(it.image) + '" alt="' + esc(it.name) + '">' : '<div class="wc-orb o' + (i % 5) + '"></div><span class="wc-char">' + esc(String(it.name).slice(0, 1)) + '</span>';
+      out.push('<article class="work-card reveal" data-work="' + i + '"><div class="wc-media g-m' + (i % 5) + '">' + am + '<span class="wc-tag">' + esc(it.tag || ('CASE 0' + (i + 1))) + '</span></div><div class="wc-body"><div class="wc-head"><b>' + esc(it.name) + '</b><span class="wc-arrow">↗</span></div><p>' + esc(it.desc || c.tagline) + '</p><span class="wc-price">' + (it.price ? won(it.price) : '상담 후 안내') + '</span><button type="button" class="wc-more" data-work="' + i + '">케이스 스터디 보기 →</button></div></article>');
+    }
+    return out.join('');
+  }
+  var PROMO_CSS_A = "\n:root{--ink:#f3efe6;--mu:#a9a294;--faint:#6f6a60;--gold:#e8c57a;--hair:rgba(232,197,122,.2);--holo:linear-gradient(100deg,#ffd98a 0%,#ff8ad0 26%,#8ae8ff 52%,#ffe7a8 76%,#ffd98a 100%);--sans:Pretendard,'Pretendard Variable',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif}\n*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}\nhtml,body{overflow-x:hidden}html{scroll-behavior:smooth}\nbody{margin:0;background:#06060a;color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.65;word-break:keep-all;overflow-wrap:anywhere;touch-action:pan-y;padding-bottom:88px}\na{color:inherit;text-decoration:none}button{font:inherit;color:inherit;cursor:pointer}\n.wrap{width:100%;max-width:820px;margin:0 auto;padding:0 18px}\n.top{position:fixed;left:0;right:0;top:0;z-index:40;background:rgba(6,6,10,.72);backdrop-filter:blur(14px);border-bottom:1px solid rgba(232,197,122,.14)}\n.top-in{display:flex;align-items:center;justify-content:space-between;gap:10px;height:56px}\n.brand{display:flex;align-items:center;gap:9px;min-width:0}\n.brand img{width:32px;height:32px;border-radius:9px;object-fit:contain;background:#fff;flex:none}\n.brand b{font-size:15.5px;font-weight:900;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:52vw}\n.top-call{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;background:var(--gold);color:#1a1408;font-weight:900;font-size:13px;flex:none}\n.hero{position:relative;min-height:min(88vh,720px);display:flex;align-items:flex-end;overflow:hidden;padding:110px 0 42px;isolation:isolate}\n.hero-bg{position:absolute;inset:0;z-index:-3;background:radial-gradient(700px 460px at 82% 6%,rgba(255,180,120,.24),transparent 62%),radial-gradient(560px 420px at 6% 36%,rgba(138,232,255,.2),transparent 60%),radial-gradient(520px 480px at 55% 100%,rgba(255,138,208,.18),transparent 62%),linear-gradient(170deg,#050508 0%,#0b0a12 48%,#06060a 100%)}\n.aurora{position:absolute;inset:-18%;z-index:-2;filter:blur(46px) saturate(170%);pointer-events:none}\n.aurora i{position:absolute;display:block;border-radius:50%;mix-blend-mode:screen;will-change:transform,opacity;animation:drift 16s ease-in-out infinite alternate}\n.aurora i:nth-child(1){width:46%;height:42%;left:56%;top:2%;background:radial-gradient(circle,#ffcf8a 0%,rgba(255,207,138,0) 68%)}\n.aurora i:nth-child(2){width:52%;height:48%;left:-6%;top:34%;background:radial-gradient(circle,#7fe6ff 0%,rgba(127,230,255,0) 68%);animation-delay:-5s}\n.aurora i:nth-child(3){width:44%;height:44%;left:38%;top:56%;background:radial-gradient(circle,#ff7ac8 0%,rgba(255,122,200,0) 68%);animation-delay:-9s}\n.aurora i:nth-child(4){width:30%;height:30%;left:20%;top:6%;background:radial-gradient(circle,#b18cff 0%,rgba(177,140,255,0) 68%);animation-delay:-12s}\n@keyframes drift{0%{transform:translate3d(0,0,0) scale(1);opacity:.82}50%{transform:translate3d(-7%,6%,0) scale(1.16);opacity:1}100%{transform:translate3d(6%,-5%,0) scale(.94);opacity:.78}}\n#fx{position:absolute;inset:0;z-index:-1;width:100%;height:100%;pointer-events:none}\n.hero .wrap{position:relative;z-index:2;width:100%}\n.eyebrow{display:inline-flex;align-items:center;gap:8px;padding:7px 13px;border-radius:999px;border:1px solid rgba(232,197,122,.42);background:rgba(232,197,122,.08);font-size:11px;font-weight:800;letter-spacing:.18em;color:#f5deb0}\n.hero h1{margin:18px 0 0;font-size:clamp(36px,11vw,72px);font-weight:900;letter-spacing:-.055em;line-height:1.04;color:#fff5e2;text-shadow:0 12px 50px rgba(0,0,0,.6)}\n.hero h1 em{font-style:normal;background:var(--holo);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:holo 8s linear infinite}\n@keyframes holo{to{background-position:200% 0}}\n.hero p.tag{margin:16px 0 0;font-size:clamp(16px,4.4vw,20px);font-weight:700;color:#f0e2c4;line-height:1.5}\n.hero p.desc{margin:10px 0 0;font-size:14px;color:var(--mu);max-width:520px}\n.hero-btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}\n.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:52px;padding:0 20px;border-radius:14px;border:0;font-size:14.5px;font-weight:800;text-decoration:none;flex:1 1 140px;transition:transform .15s ease}\n.btn:active{transform:scale(.97)}\n.btn.gold{background:linear-gradient(135deg,#ffe2a6,#e8b866);color:#1d1405;box-shadow:0 14px 34px -12px rgba(232,197,122,.55)}\n.btn.ghost{background:rgba(255,255,255,.06);color:#ffecc8;border:1px solid rgba(232,197,122,.34)}\n.marquee{position:relative;overflow:hidden;border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);background:linear-gradient(90deg,#07070c,#0c0b14 50%,#07070c);padding:18px 0;z-index:3}\n.marquee-track{display:flex;width:max-content;animation:marquee 30s linear infinite;will-change:transform}\n.marquee-group{display:flex;align-items:center;flex-shrink:0}\n.mq{font-weight:900;font-size:clamp(24px,6.4vw,52px);line-height:1.15;white-space:nowrap;padding:0 .3em;letter-spacing:-.045em}\n.mq.fill{background:var(--holo);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:holo 8s linear infinite}\n.mq.out{color:transparent;-webkit-text-stroke:1px rgba(243,239,230,.34)}\n.prism{width:11px;height:11px;flex-shrink:0;transform:rotate(45deg);background:var(--holo);background-size:200% 100%;border-radius:2px;box-shadow:0 0 14px rgba(255,206,130,.5)}\n@keyframes marquee{to{transform:translateX(-50%)}}\n.sec{padding:54px 0 0}\n.kick{margin:0 0 8px;font-size:11.5px;font-weight:800;letter-spacing:.2em;background:var(--holo);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent}\n.sec h2{margin:0 0 16px;font-size:clamp(25px,6.6vw,38px);font-weight:900;letter-spacing:-.04em;line-height:1.18;color:#fff5e2}\n.sec h2 em{font-style:normal;background:var(--holo);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent}\n.lead{margin:0;font-size:15px;color:var(--mu);line-height:1.85;max-width:620px}\n.works{display:grid;gap:14px;margin-top:6px}\n.work-card{background:linear-gradient(170deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border:1px solid rgba(232,197,122,.2);border-radius:22px;overflow:hidden;box-shadow:0 26px 70px -36px rgba(0,0,0,.9)}\n.wc-media{position:relative;height:168px;display:grid;place-items:center;overflow:hidden}\n.wc-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}\n.wc-orb{position:absolute;width:190px;height:190px;border-radius:50%;filter:blur(8px);opacity:.85}\n.o0{background:radial-gradient(circle at 30% 30%,#ffd98a,#ff7ac8 55%,transparent 72%)}\n.o1{background:radial-gradient(circle at 30% 30%,#8ae8ff,#b18cff 55%,transparent 72%)}\n.o2{background:radial-gradient(circle at 30% 30%,#ffb17a,#ffe7a8 55%,transparent 72%)}\n.o3{background:radial-gradient(circle at 30% 30%,#ff8ad0,#8ae8ff 55%,transparent 72%)}\n.o4{background:radial-gradient(circle at 30% 30%,#ffe7a8,#b18cff 55%,transparent 72%)}\n.wc-char{position:relative;z-index:2;font-size:58px;font-weight:900;color:rgba(255,255,255,.82);text-shadow:0 8px 30px rgba(0,0,0,.5)}\n.wc-tag{position:absolute;left:14px;top:14px;z-index:3;padding:5px 10px;border-radius:999px;background:rgba(6,6,10,.62);border:1px solid rgba(232,197,122,.4);font-size:10.5px;font-weight:800;letter-spacing:.14em;color:#ffe7b5}\n.wc-body{padding:16px 16px 18px}\n.wc-head{display:flex;align-items:center;justify-content:space-between;gap:10px}\n.wc-head b{font-size:18px;font-weight:900;letter-spacing:-.02em}\n.wc-arrow{font-size:18px;color:var(--gold)}\n.wc-body p{margin:6px 0 0;font-size:13.5px;color:var(--mu);line-height:1.65}\n.wc-price{display:block;margin-top:8px;font-size:14.5px;font-weight:900;color:#ffe2a6}\n.wc-more{margin-top:12px;min-height:44px;width:100%;border-radius:12px;border:1px solid rgba(232,197,122,.38);background:rgba(232,197,122,.1);color:#ffe7b5;font-weight:800;font-size:13.5px}\n.steps{display:grid;gap:10px;margin-top:6px}\n.step{display:flex;gap:13px;align-items:flex-start;padding:15px 16px;border-radius:18px;background:rgba(255,255,255,.035);border:1px solid rgba(232,197,122,.15)}\n.step-no{flex:none;font-size:22px;font-weight:900;background:var(--holo);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;min-width:36px}\n.step b{display:block;font-size:15px;font-weight:800}\n.step span{display:block;font-size:13px;color:var(--mu);margin-top:2px}\n.qr-sec{padding:56px 0 0}\n.bizcard{position:relative;margin:18px auto 0;max-width:400px;border-radius:24px;padding:1.5px;background:linear-gradient(130deg,#ffd98a,#ff8ad0 30%,#8ae8ff 60%,#ffe7a8);box-shadow:0 30px 80px -30px rgba(232,197,122,.5)}\n.bizcard-in{border-radius:23px;background:linear-gradient(155deg,#14121c 0%,#0a0910 60%,#12101a 100%);padding:24px 20px 20px;text-align:center;position:relative;overflow:hidden}\n.bizcard-in:before{content:\"\";position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.12) 46%,transparent 60%);transform:translateX(-120%);animation:sheen 5.5s ease-in-out infinite}\n@keyframes sheen{0%,55%{transform:translateX(-120%)}85%,100%{transform:translateX(120%)}}\n.bc-vip{display:inline-block;padding:4px 11px;border-radius:999px;border:1px solid rgba(232,197,122,.5);font-size:10px;font-weight:800;letter-spacing:.22em;color:#ffe7b5}\n.bc-qr{width:min(200px,54vw);aspect-ratio:1;margin:16px auto 0;background:#fff;border-radius:16px;padding:9px;box-shadow:0 16px 44px -16px rgba(0,0,0,.9)}\n.bc-qr img{width:100%;height:100%;display:block;border-radius:8px}\n.bc-name{margin-top:16px;font-size:22px;font-weight:900;letter-spacing:-.03em;color:#fff5e2}\n.bc-role{margin-top:3px;font-size:12px;font-weight:700;color:var(--gold);letter-spacing:.06em}\n.bc-phone{margin-top:10px;font-size:15px;font-weight:800;color:#f0e2c4}\n.bc-foot{margin-top:14px;padding-top:12px;border-top:1px solid rgba(232,197,122,.2);font-size:11.5px;color:var(--faint);line-height:1.7}\n.qr-actions{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;margin-top:18px}\n.contact-cta{margin:54px 0 0;padding:30px 20px;border-radius:24px;border:1px solid rgba(232,197,122,.28);background:radial-gradient(520px 280px at 80% 0%,rgba(255,138,208,.22),transparent 62%),radial-gradient(420px 260px at 6% 100%,rgba(138,232,255,.18),transparent 60%),#0b0a12;text-align:center}\n.contact-cta h2{margin:0;font-size:clamp(23px,6vw,32px);font-weight:900;letter-spacing:-.035em}\n.contact-cta p{margin:8px 0 0;color:var(--mu);font-size:13.5px}\n.bar{position:fixed;left:0;right:0;bottom:0;z-index:45;background:rgba(6,6,10,.86);backdrop-filter:blur(14px);border-top:1px solid rgba(232,197,122,.2);padding:9px 14px calc(9px + env(safe-area-inset-bottom))}\n.bar-in{max-width:820px;margin:0 auto;display:flex;gap:8px}\n.bar .btn{flex:1}\n.foot{padding:30px 0 30px;color:var(--faint);font-size:12px;line-height:1.8;text-align:center}\n.sheet-mask{position:fixed;inset:0;z-index:70;background:rgba(3,3,6,.76);backdrop-filter:blur(6px);display:none;align-items:flex-end;justify-content:center}\n.sheet-mask.show{display:flex}\n.sheet{width:100%;max-width:560px;max-height:88vh;overflow-y:auto;background:linear-gradient(170deg,#15131d,#0a0910);border:1px solid rgba(232,197,122,.3);border-bottom:0;border-radius:24px 24px 0 0;padding:16px 18px calc(22px + env(safe-area-inset-bottom));display:grid;gap:10px}\n.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:10px}\n.sheet-head b{font-size:17px;font-weight:900}\n.sheet-x{width:44px;height:44px;border-radius:12px;border:0;background:rgba(255,255,255,.08);color:#fff5e2;font-size:20px}\n.sh-media{height:150px;border-radius:16px;position:relative;display:grid;place-items:center;overflow:hidden}\n.sh-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}\n.sh-tag{display:inline-block;margin-top:4px;font-size:11px;font-weight:800;letter-spacing:.14em;color:var(--gold)}\n.sh-desc{margin:0;font-size:14px;color:var(--mu);line-height:1.8}\n.sh-price{font-size:16px;font-weight:900;color:#ffe2a6}\n.sh-cta{display:flex;gap:8px;flex-wrap:wrap}\n.sh-cta .btn{flex:1 1 130px}\n.reveal{opacity:0;transform:translateY(26px);transition:opacity .8s cubic-bezier(.2,.7,.2,1),transform .8s cubic-bezier(.2,.7,.2,1)}\n.reveal.in{opacity:1;transform:none}\n@media (prefers-reduced-motion:reduce){.aurora i,.marquee-track,.bizcard-in:before{animation:none}.reveal{opacity:1;transform:none;transition:none}}\n";
+  var PROMO_CSS_B = "\n*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}\nhtml,body{overflow-x:hidden}html{scroll-behavior:smooth}\nbody{margin:0;background:#06120f;color:#e9f6f1;font-family:Pretendard,'Pretendard Variable',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:15px;line-height:1.65;word-break:keep-all;overflow-wrap:anywhere;touch-action:pan-y;padding-bottom:84px}\na{color:inherit;text-decoration:none}button{font:inherit;color:inherit;cursor:pointer}\n.wrap{width:100%;max-width:760px;margin:0 auto;padding:0 18px}\n.head{position:sticky;top:0;z-index:20;background:rgba(6,18,15,.9);backdrop-filter:blur(12px);border-bottom:1px solid rgba(94,234,212,.16)}\n.head-in{display:flex;align-items:center;justify-content:space-between;gap:10px;height:58px}\n.logo{display:flex;align-items:center;gap:9px;min-width:0}\n.logo img{width:34px;height:34px;border-radius:10px;object-fit:contain;background:#fff;flex:none}\n.logo b{font-size:16px;font-weight:900;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:56vw}\n.hd-call{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;background:#5eead4;color:#042a22;font-weight:900;font-size:13px;flex:none}\n.hero{position:relative;overflow:hidden;padding:44px 0 34px;border-bottom:1px solid rgba(94,234,212,.14)}\n.hero:before{content:\"\";position:absolute;inset:-30% -20% auto;height:120%;background:radial-gradient(520px 320px at 82% 6%,rgba(45,212,191,.34),transparent 62%),radial-gradient(420px 300px at 8% 22%,rgba(56,189,248,.22),transparent 60%);pointer-events:none}\n.hero .wrap{position:relative;z-index:2}\n.eyebrow{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;border:1px solid rgba(94,234,212,.4);color:#99f6e4;font-size:11.5px;font-weight:800;letter-spacing:.12em}\n.hero h1{margin:16px 0 0;font-size:clamp(29px,8vw,48px);font-weight:900;letter-spacing:-.04em;line-height:1.16;background:linear-gradient(100deg,#ffffff 10%,#5eead4 55%,#a7f3d0 90%);-webkit-background-clip:text;background-clip:text;color:transparent}\n.hero p.tag{margin:14px 0 0;font-size:16px;color:#bde9dc;font-weight:700}\n.hero p.desc{margin:10px 0 0;font-size:14px;color:#8fb8ac}\n.hero-btns{display:flex;flex-wrap:wrap;gap:9px;margin-top:22px}\n.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:50px;padding:0 18px;border-radius:14px;border:0;font-size:14.5px;font-weight:800;text-decoration:none;flex:1 1 130px}\n.btn.pri{background:linear-gradient(135deg,#5eead4,#2dd4bf);color:#04251f}\n.btn.gh{background:rgba(94,234,212,.12);color:#ccfbf1;border:1px solid rgba(94,234,212,.34)}\n.hero-cover{margin:24px 0 0;border-radius:20px;overflow:hidden;border:1px solid rgba(94,234,212,.25);position:relative;z-index:2}\n.hero-cover img{display:block;width:100%;max-height:280px;object-fit:cover}\n.sec{padding:34px 0 0}\n.sec .kick{font-size:11.5px;font-weight:800;letter-spacing:.16em;color:#5eead4;margin:0 0 6px}\n.sec h2{margin:0 0 14px;font-size:clamp(21px,5.4vw,28px);font-weight:900;letter-spacing:-.03em}\n.lead{font-size:14.5px;color:#a7cfc4;line-height:1.8;margin:0}\n.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}\n.chip{padding:8px 12px;border-radius:12px;background:rgba(94,234,212,.08);border:1px solid rgba(94,234,212,.18);font-size:12.5px;font-weight:700;color:#d1fae5}\n.chip b{color:#5eead4;margin-right:5px}\n.gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}\n.gv-card{background:rgba(255,255,255,.04);border:1px solid rgba(94,234,212,.16);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;min-width:0}\n.gv-media{height:118px;display:grid;place-items:center;position:relative;overflow:hidden}\n.gv-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}\n.gv-char{font-size:40px;font-weight:900;color:rgba(255,255,255,.78);text-shadow:0 4px 18px rgba(0,0,0,.35)}\n.gv-body{padding:11px 12px 13px;min-width:0}\n.gv-tag{display:inline-block;font-size:10.5px;font-weight:800;color:#5eead4;letter-spacing:.08em;margin-bottom:4px}\n.gv-body b{display:block;font-size:14.5px;font-weight:800;line-height:1.35}\n.gv-body p{margin:4px 0 0;font-size:12px;color:#8fb8ac;line-height:1.5}\n.gv-price{display:block;margin-top:7px;font-size:13.5px;font-weight:900;color:#a7f3d0}\n.g-m0{background:linear-gradient(135deg,#0f766e,#134e4a)}.g-m1{background:linear-gradient(135deg,#1d4ed8,#0e7490)}\n.g-m2{background:linear-gradient(135deg,#7c3aed,#0f766e)}.g-m3{background:linear-gradient(135deg,#b45309,#78350f)}\n.g-m4{background:linear-gradient(135deg,#be185d,#0f766e)}.g-m5{background:linear-gradient(135deg,#0e7490,#1e3a8a)}\n.contact-grid{display:grid;gap:9px;margin-top:6px}\n.contact-grid a,.contact-grid button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;border-radius:15px;font-size:15px;font-weight:900;text-decoration:none;border:0}\n.c-tel{background:linear-gradient(135deg,#5eead4,#2dd4bf);color:#04251f}\n.c-kakao{background:#fee500;color:#3c1e1e}\n.c-map{background:rgba(94,234,212,.1);color:#ccfbf1;border:1px solid rgba(94,234,212,.3)!important}\n.qr-card{margin-top:26px;border-radius:22px;padding:22px 18px;background:linear-gradient(160deg,rgba(94,234,212,.14),rgba(6,18,15,.4));border:1px solid rgba(94,234,212,.3);display:grid;justify-items:center;text-align:center;gap:8px}\n.qr-box{width:184px;height:184px;background:#fff;border-radius:18px;padding:9px}\n.qr-box img{width:100%;height:100%;display:block;border-radius:10px}\n.qr-card b{font-size:17px;font-weight:900}\n.qr-card span{font-size:12.5px;color:#8fb8ac;font-weight:600}\n.notice-box{margin-top:14px;padding:12px 14px;border-radius:14px;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.25);color:#fde68a;font-size:13px;font-weight:600}\n.bar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(6,18,15,.94);backdrop-filter:blur(12px);border-top:1px solid rgba(94,234,212,.18);padding:9px 14px calc(9px + env(safe-area-inset-bottom))}\n.bar-in{max-width:760px;margin:0 auto;display:flex;gap:8px}\n.bar .btn{flex:1}\n.foot{padding:26px 0 28px;color:#6b9288;font-size:12px;line-height:1.8;text-align:center}\n.reveal{opacity:0;transform:translateY(22px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1)}\n.reveal.in{opacity:1;transform:none}\n@media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}}\n";
+  var PROMO_CSS_C = "\n*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}\nhtml,body{overflow-x:hidden}html{scroll-behavior:smooth}\nbody{margin:0;background:#fff;color:#0f172a;font-family:Pretendard,'Pretendard Variable',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:15px;line-height:1.65;word-break:keep-all;overflow-wrap:anywhere;touch-action:pan-y;padding-bottom:76px}\na{color:inherit;text-decoration:none}button{font:inherit;color:inherit;cursor:pointer}\n.wrap{width:100%;max-width:760px;margin:0 auto;padding:0 18px}\n.head{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);border-bottom:1px solid #e8edf4}\n.head-in{display:flex;align-items:center;justify-content:space-between;gap:10px;height:56px}\n.logo{display:flex;align-items:center;gap:9px;min-width:0}\n.logo img{width:34px;height:34px;border-radius:10px;object-fit:contain;border:1px solid #e8edf4;background:#fff;flex:none}\n.logo b{font-size:16px;font-weight:900;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:56vw}\n.hd-call{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:11px;background:#2563eb;color:#fff;font-weight:800;font-size:13px;flex:none}\n.hero{padding:34px 0 26px;background:linear-gradient(180deg,#f5f8ff 0%,#fff 100%);border-bottom:1px solid #eef2f8}\n.hero .badge{display:inline-block;padding:5px 11px;border-radius:999px;background:#e8efff;color:#2563eb;font-size:12px;font-weight:800}\n.hero h1{margin:12px 0 0;font-size:clamp(27px,7.4vw,42px);font-weight:900;letter-spacing:-.035em;line-height:1.22}\n.hero p.tag{margin:10px 0 0;font-size:15.5px;color:#475569;font-weight:600}\n.hero p.desc{margin:10px 0 0;font-size:14px;color:#64748b}\n.hero-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}\n.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:0 18px;border-radius:13px;border:0;font-size:14.5px;font-weight:800;text-decoration:none;flex:1 1 130px}\n.btn.pri{background:#2563eb;color:#fff}\n.btn.gh{background:#eef3fb;color:#0f172a}\n.cover{margin:18px 0 0;border-radius:16px;overflow:hidden;border:1px solid #e8edf4;background:#f1f5f9}\n.cover img{display:block;width:100%;max-height:260px;object-fit:cover}\n.sec{padding:26px 0 2px}\n.sec h2{margin:0 0 12px;font-size:19px;font-weight:900;letter-spacing:-.02em}\n.pl{display:grid;gap:0;border:1px solid #e8edf4;border-radius:16px;overflow:hidden}\n.pl-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:13px 15px;border-top:1px solid #eef2f8}\n.pl-row:first-child{border-top:0}\n.pl-main{min-width:0}.pl-main b{display:block;font-size:15px;font-weight:800}\n.pl-main p{margin:2px 0 0;font-size:12.5px;color:#64748b;line-height:1.5}\n.pl-price{flex:none;font-size:14.5px;font-weight:900;color:#2563eb;white-space:nowrap}\n.info{display:grid;gap:8px;background:#f7f9fc;border-radius:16px;padding:15px}\n.info div{display:flex;gap:8px;font-size:13.5px;font-weight:600;color:#334155}\n.info b{color:#0f172a;flex:none;min-width:58px}\n.notice{margin-top:10px;padding:11px 14px;border-radius:13px;background:#fff7e6;color:#7c4a03;font-size:13px;font-weight:600}\n.qr-sec{margin-top:26px;padding:22px 18px;border-radius:20px;background:#f7f9fc;border:1px solid #e8edf4;display:grid;justify-items:center;text-align:center;gap:8px}\n.qr-box{width:180px;height:180px;background:#fff;border-radius:16px;padding:8px;border:1px solid #e2e8f0}\n.qr-box img{width:100%;height:100%;display:block;border-radius:8px}\n.qr-sec b{font-size:17px;font-weight:900}\n.qr-sec span{font-size:13px;color:#64748b;font-weight:600}\n.bar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(255,255,255,.96);backdrop-filter:blur(10px);border-top:1px solid #e8edf4;padding:9px 14px calc(9px + env(safe-area-inset-bottom))}\n.bar-in{max-width:760px;margin:0 auto;display:flex;gap:8px}\n.bar .btn{flex:1}\n.foot{padding:22px 0 26px;color:#64748b;font-size:12px;line-height:1.75;text-align:center}\n.reveal{opacity:1;transform:none}\n";
+  var PROMO_QR_JS = "  var QR = (function(){\n    function mul(x, y){\n      var z = 0;\n      for (var i = 7; i >= 0; i--) {\n        z = (z << 1) ^ ((z >>> 7) * 0x11D);\n        z ^= ((y >>> i) & 1) * x;\n      }\n      return z & 255;\n    }\n    var EXP = [1];\n    for (var e = 1; e < 256; e++) EXP[e] = mul(EXP[e - 1], 2);\n    function rsGen(n){\n      var g = [1];\n      for (var i = 0; i < n; i++) {\n        var ng = new Array(g.length + 1);\n        for (var k = 0; k < ng.length; k++) ng[k] = 0;\n        for (var j = 0; j < g.length; j++) {\n          ng[j] ^= g[j];\n          ng[j + 1] ^= mul(g[j], EXP[i]);\n        }\n        g = ng;\n      }\n      return g;\n    }\n    function rsRem(data, ecLen){\n      var g = rsGen(ecLen);\n      var res = [];\n      for (var r = 0; r < ecLen; r++) res.push(0);\n      for (var i = 0; i < data.length; i++) {\n        var factor = data[i] ^ res[0];\n        res.shift(); res.push(0);\n        if (factor) for (var j = 0; j < ecLen; j++) res[j] ^= mul(g[j + 1], factor);\n      }\n      return res;\n    }\n    var VER = {\n      1: [7, [[1, 19]]], 2: [10, [[1, 34]]], 3: [15, [[1, 55]]], 4: [20, [[1, 80]]], 5: [26, [[1, 108]]],\n      6: [18, [[2, 68]]], 7: [20, [[2, 78]]], 8: [24, [[2, 97]]], 9: [30, [[2, 116]]],\n      10: [18, [[2, 68], [2, 69]]]\n    };\n    var ALIGN = { 1: [], 2: [6, 18], 3: [6, 22], 4: [6, 26], 5: [6, 30], 6: [6, 34], 7: [6, 22, 38], 8: [6, 24, 42], 9: [6, 26, 46], 10: [6, 28, 50] };\n    function bchDigit(data){ var d = 0; while (data !== 0) { d++; data >>>= 1; } return d; }\n    function bchTypeInfo(data){\n      var d = data << 10;\n      while (bchDigit(d) - bchDigit(0x537) >= 0) d ^= (0x537 << (bchDigit(d) - bchDigit(0x537)));\n      return ((data << 10) | d) ^ 0x5412;\n    }\n    function bchTypeNumber(data){\n      var d = data << 12;\n      while (bchDigit(d) - bchDigit(0x1F25) >= 0) d ^= (0x1F25 << (bchDigit(d) - bchDigit(0x1F25)));\n      return (data << 12) | d;\n    }\n    function encode(text){\n      var bytes = [];\n      for (var i = 0; i < text.length; i++) {\n        var ch = text.charCodeAt(i);\n        if (ch < 0x80) bytes.push(ch);\n        else if (ch < 0x800) { bytes.push(0xC0 | (ch >> 6), 0x80 | (ch & 63)); }\n        else { bytes.push(0xE0 | (ch >> 12), 0x80 | ((ch >> 6) & 63), 0x80 | (ch & 63)); }\n      }\n      var ver = 0, info = null, dataCw = 0;\n      for (var v = 1; v <= 10; v++) {\n        var groups = VER[v][1], total = 0;\n        for (var gi = 0; gi < groups.length; gi++) total += groups[gi][0] * groups[gi][1];\n        var headerBits = 4 + (v < 10 ? 8 : 16);\n        if (headerBits + bytes.length * 8 <= total * 8) { ver = v; info = VER[v]; dataCw = total; break; }\n      }\n      if (!ver) throw new Error('QR data too long');\n      var bits = [];\n      function push(val, len){ for (var b = len - 1; b >= 0; b--) bits.push((val >> b) & 1); }\n      push(4, 4);\n      push(bytes.length, ver < 10 ? 8 : 16);\n      for (var bi = 0; bi < bytes.length; bi++) push(bytes[bi], 8);\n      var cap = dataCw * 8;\n      for (var t = 0; t < 4 && bits.length < cap; t++) bits.push(0);\n      while (bits.length % 8) bits.push(0);\n      var data = [];\n      for (var p = 0; p < bits.length; p += 8) {\n        var val = 0;\n        for (var k = 0; k < 8; k++) val = (val << 1) | bits[p + k];\n        data.push(val);\n      }\n      var pads = [0xEC, 0x11], pi = 0;\n      while (data.length < dataCw) { data.push(pads[pi % 2]); pi++; }\n\n      var ecPer = info[0]; groups = info[1];\n      var blocks = [], off = 0;\n      for (var g2 = 0; g2 < groups.length; g2++) {\n        for (var n = 0; n < groups[g2][0]; n++) {\n          var blk = data.slice(off, off + groups[g2][1]);\n          off += groups[g2][1];\n          blocks.push({ data: blk, ec: rsRem(blk, ecPer) });\n        }\n      }\n      var maxData = 0;\n      blocks.forEach(function(bl){ if (bl.data.length > maxData) maxData = bl.data.length; });\n      var cw = [];\n      for (var ci = 0; ci < maxData; ci++) for (var bj = 0; bj < blocks.length; bj++) if (ci < blocks[bj].data.length) cw.push(blocks[bj].data[ci]);\n      for (var ei = 0; ei < ecPer; ei++) for (var bj2 = 0; bj2 < blocks.length; bj2++) cw.push(blocks[bj2].ec[ei]);\n\n      var size = ver * 4 + 17;\n      var mod = [], res = [];\n      for (var r = 0; r < size; r++) {\n        mod.push(new Array(size).fill(0));\n        res.push(new Array(size).fill(0));\n      }\n      function setF(r2, c2, v2){ if (r2 < 0 || c2 < 0 || r2 >= size || c2 >= size) return; mod[r2][c2] = v2 ? 1 : 0; res[r2][c2] = 1; }\n      function finder(r0, c0){\n        for (var dr = -1; dr <= 7; dr++) for (var dc = -1; dc <= 7; dc++) {\n          var r2 = r0 + dr, c2 = c0 + dc;\n          if (r2 < 0 || c2 < 0 || r2 >= size || c2 >= size) continue;\n          var dark = (dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6) && (dr === 0 || dr === 6 || dc === 0 || dc === 6 || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4));\n          setF(r2, c2, dark);\n        }\n      }\n      finder(0, 0); finder(0, size - 7); finder(size - 7, 0);\n      for (var ti = 8; ti < size - 8; ti++) { setF(6, ti, ti % 2 === 0); setF(ti, 6, ti % 2 === 0); }\n      var al = ALIGN[ver], lastAl = al.length ? al[al.length - 1] : -1;\n      for (var ai = 0; ai < al.length; ai++) for (var aj = 0; aj < al.length; aj++) {\n        var ar = al[ai], ac = al[aj];\n        if ((ar === 6 && ac === 6) || (ar === 6 && ac === lastAl) || (ar === lastAl && ac === 6)) continue;\n        for (var dr2 = -2; dr2 <= 2; dr2++) for (var dc2 = -2; dc2 <= 2; dc2++) {\n          setF(ar + dr2, ac + dc2, Math.max(Math.abs(dr2), Math.abs(dc2)) !== 1);\n        }\n      }\n      for (var fi = 0; fi < 9; fi++) { if (fi !== 6) { setF(8, fi, 0); setF(fi, 8, 0); } }\n      for (var fj = 0; fj < 8; fj++) setF(8, size - 1 - fj, 0);\n      for (var fk = 0; fk < 7; fk++) setF(size - 1 - fk, 8, 0);\n      setF(size - 8, 8, 1);\n      if (ver >= 7) {\n        var vb = bchTypeNumber(ver);\n        for (var vi = 0; vi < 18; vi++) {\n          var vbit = (vb >> vi) & 1;\n          setF(Math.floor(vi / 3), vi % 3 + size - 11, vbit);\n          setF(vi % 3 + size - 11, Math.floor(vi / 3), vbit);\n        }\n      }\n      var bitIdx = 0, totalBits = cw.length * 8;\n      function nextBit(){\n        if (bitIdx >= totalBits) return 0;\n        var b3 = (cw[bitIdx >> 3] >> (7 - (bitIdx & 7))) & 1;\n        bitIdx++;\n        return b3;\n      }\n      var up = true;\n      for (var col = size - 1; col >= 1; col -= 2) {\n        if (col === 6) col = 5;\n        for (var step = 0; step < size; step++) {\n          var row = up ? (size - 1 - step) : step;\n          for (var d = 0; d < 2; d++) {\n            var cc = col - d;\n            if (res[row][cc]) continue;\n            var raw = nextBit();\n            var maskBit = ((row + cc) % 2 === 0) ? 1 : 0;\n            mod[row][cc] = raw ^ maskBit;\n          }\n        }\n        up = !up;\n      }\n      var fmt = bchTypeInfo((1 << 3) | 0);\n      for (var f2 = 0; f2 < 15; f2++) {\n        var mbit = (fmt >> f2) & 1;\n        if (f2 < 6) mod[f2][8] = mbit;\n        else if (f2 < 8) mod[f2 + 1][8] = mbit;\n        else mod[size - 15 + f2][8] = mbit;\n        if (f2 < 8) mod[8][size - f2 - 1] = mbit;\n        else if (f2 < 9) mod[8][15 - f2 - 1 + 1] = mbit;\n        else mod[8][15 - f2 - 1] = mbit;\n      }\n      mod[size - 8][8] = 1;\n      return { size: size, modules: mod, version: ver };\n    }\n    return { encode: encode };\n  })();\n\n  function drawQR(canvas, text){\n    var qr = QR.encode(text);\n    var ctx = canvas.getContext('2d');\n    var n = qr.size, margin = 4, total = n + margin * 2;\n    var W = canvas.width;\n    var scale = Math.floor(W / total);\n    var offset = Math.floor((W - scale * total) / 2) + margin * scale;\n    ctx.fillStyle = '#ffffff';\n    ctx.fillRect(0, 0, W, W);\n    ctx.fillStyle = '#0b1220';\n    for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) {\n      if (qr.modules[r][c]) ctx.fillRect(offset + c * scale, offset + r * scale, scale, scale);\n    }\n    return qr;\n  }\n\n\n  function drawAllQR(){var list=document.querySelectorAll('canvas.qr-cv');for(var i=0;i<list.length;i++){try{drawQR(list[i], list[i].getAttribute('data-qr')||' ');}catch(e){}}}";
+
+  function promoPage(s, grade, isPartner) {
+    var g = String(grade || (isPartner ? 'B' : 'C')).toUpperCase();
+    if (['A', 'B', 'C'].indexOf(g) < 0) g = 'C';
+    var c = promoCtx(s, isPartner);
+    var html = '';
+    if (g === 'A') html = promoPageA(c);
+    else if (g === 'B') html = promoPageB(c);
+    else html = promoPageC(c);
+    return html;
+  }
+
+  function promoPageC(c) {
+    var rows = [];
+    if (c.hours) rows.push('<div><b>영업시간</b><span>' + esc(c.hours) + (c.closed_days ? ' · 휴무 ' + esc(c.closed_days) : '') + '</span></div>');
+    if (c.e_address || c.e_region) rows.push('<div><b>위치</b><span>' + esc([c.region, c.address].filter(function (x) { return x; }).join(' · ')) + '</span></div>');
+    if (c.e_phone) rows.push('<div><b>전화</b><span>' + c.e_phone + '</span></div>');
+    var heroBtns = promoTelBtn(c, 'pri', '전화하기') + ((c.address || c.region) ? '<a class="btn gh" href="' + esc(c.naver_map) + '" target="_blank" rel="noopener">길찾기</a>' : '');
+    var barBtns = promoTelBtn(c, 'pri', '전화하기') + (c.tel ? '<a class="btn gh" href="sms:' + esc(c.tel) + '">문자 상담</a>' : '');
+    var h = [];
+    h.push('<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">');
+    h.push('<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#ffffff">');
+    h.push('<title>' + c.e_name + ' · 홈페이지</title><style>' + PROMO_CSS_C + '</style></head><body>');
+    h.push('<header class="head"><div class="wrap head-in"><div class="logo">' + promoLogo(c) + '<b>' + c.e_name + '</b></div>' + (c.tel ? '<a class="hd-call" href="tel:' + esc(c.tel) + '">전화</a>' : '') + '</div></header>');
+    h.push('<section class="hero"><div class="wrap"><span class="badge">' + (c.e_region || '공식 홈페이지') + '</span><h1>' + c.e_name + '</h1>');
+    if (c.tagline) h.push('<p class="tag">' + esc(c.tagline) + '</p>');
+    if (c.description) h.push('<p class="desc">' + esc(c.description) + '</p>');
+    h.push('<div class="hero-btns">' + heroBtns + '</div>' + (c.cover ? '<div class="cover"><img src="' + esc(c.cover) + '" alt="대표 사진"></div>' : '') + '</div></section>');
+    h.push('<div class="wrap"><section class="sec"><h2>메뉴 · 가격</h2><div class="pl">' + promoItemsHtml(c, 'list') + '</div>' + (c.price_note ? '<p style="margin:10px 0 0;font-size:12.5px;color:#64748b">' + esc(c.price_note) + '</p>' : '') + '</section>');
+    h.push('<section class="sec"><h2>위치 · 영업 안내</h2><div class="info">' + (rows.join('') || '<div><b>안내</b><span>전화로 문의해 주세요.</span></div>') + '</div>' + (c.notice ? '<div class="notice"><b>공지</b> ' + esc(c.notice) + '</div>' : '') + '</section>');
+    h.push('<section class="qr-sec"><div class="qr-box">' + promoQrCanvas(c) + '</div><b>' + c.e_name + ' QR 명함</b><span>' + (c.phone ? c.e_phone : '휴대폰 카메라로 QR을 찍어 저장하세요') + '</span></section>');
+    h.push('<footer class="foot">' + promoFoot(c) + '</footer></div><div class="bar"><div class="bar-in">' + barBtns + '</div></div>');
+    h.push('<script>' + PROMO_QR_JS + ';drawAllQR();<\/script></body></html>');
+    return h.join('');
+  }
+
+  function promoPageB(c) {
+    var chips = [];
+    if (c.hours) chips.push('<span class="chip"><b>영업</b>' + esc(c.hours) + (c.closed_days ? ' · 휴무 ' + esc(c.closed_days) : '') + '</span>');
+    if (c.e_region || c.e_address) chips.push('<span class="chip"><b>위치</b>' + esc([c.region, c.address].filter(function (x) { return x; }).join(' · ')) + '</span>');
+    if (c.e_phone) chips.push('<span class="chip"><b>전화</b>' + c.e_phone + '</span>');
+    if (c.price_note) chips.push('<span class="chip"><b>안내</b>' + esc(c.price_note) + '</span>');
+    var heroBtns = promoTelBtn(c, 'pri', '전화 상담') + ((c.address || c.region) ? '<a class="btn gh" href="' + esc(c.kakao_map) + '" target="_blank" rel="noopener">길찾기</a>' : '');
+    var cbtns = [];
+    if (c.tel) cbtns.push('<a class="c-tel" href="tel:' + esc(c.tel) + '">전화 상담</a>');
+    if (c.phone) cbtns.push('<button type="button" class="c-kakao" data-copy="' + c.e_phone + '">카카오톡 상담 (번호 복사)</button>');
+    if (c.address || c.region) cbtns.push('<a class="c-map" href="' + esc(c.kakao_map) + '" target="_blank" rel="noopener">카카오맵 · 네이버지도로 길찾기</a>');
+    if (c.address) cbtns.push('<a class="c-map" href="' + esc(c.naver_map) + '" target="_blank" rel="noopener">네이버지도에서 보기</a>');
+    var barBtns = promoTelBtn(c, 'pri', '전화하기') + (c.tel ? '<a class="btn gh" href="#qr-card">QR 명함</a>' : '');
+    var script = PROMO_QR_JS + ';drawAllQR();(function(){try{var els=document.querySelectorAll(".reveal");if("IntersectionObserver" in window){var io=new IntersectionObserver(function(es){for(var i=0;i<es.length;i++){if(es[i].isIntersecting){es[i].target.classList.add("in");io.unobserve(es[i].target);}}},{threshold:.12});for(var j=0;j<els.length;j++)io.observe(els[j]);}else{for(var k=0;k<els.length;k++)els[k].classList.add("in");}}catch(e){var z=document.querySelectorAll(".reveal");for(var q=0;q<z.length;q++)z[q].classList.add("in");}document.addEventListener("click",function(ev){var b=ev.target.closest?ev.target.closest("[data-copy]"):null;if(!b)return;var t=b.getAttribute("data-copy");try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t);}else{var ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();document.execCommand("copy");document.body.removeChild(ta);}}catch(e){}var old=b.textContent;b.textContent="전화번호를 복사했습니다 · 카톡에서 붙여넣기";setTimeout(function(){b.textContent=old;},2200);});})();';
+    var h = [];
+    h.push('<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">');
+    h.push('<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#06120f">');
+    h.push('<title>' + c.e_name + ' · 홈페이지</title><style>' + PROMO_CSS_B + '</style></head><body>');
+    h.push('<header class="head"><div class="wrap head-in"><div class="logo">' + promoLogo(c) + '<b>' + c.e_name + '</b></div>' + (c.tel ? '<a class="hd-call" href="tel:' + esc(c.tel) + '">전화</a>' : '') + '</div></header>');
+    h.push('<section class="hero"><div class="wrap"><span class="eyebrow">PREMIUM LOCAL</span><h1>' + c.e_name + '</h1>');
+    if (c.tagline) h.push('<p class="tag">' + esc(c.tagline) + '</p>');
+    if (c.description) h.push('<p class="desc">' + esc(c.description) + '</p>');
+    h.push('<div class="hero-btns">' + heroBtns + '</div></div>' + (c.cover ? '<div class="wrap"><div class="hero-cover"><img src="' + esc(c.cover) + '" alt="대표 사진"></div></div>' : '') + '</section>');
+    h.push('<div class="wrap"><section class="sec reveal"><p class="kick">ABOUT</p><h2>' + c.e_name + ' 소개</h2><p class="lead">' + esc(c.description || c.tagline || (c.name + '의 공식 홈페이지입니다.')) + '</p><div class="chips">' + chips.join('') + '</div>' + (c.notice ? '<div class="notice-box"><b>공지</b> ' + esc(c.notice) + '</div>' : '') + '</section>');
+    h.push('<section class="sec"><p class="kick reveal">GALLERY</p><h2 class="reveal">대표 상품 · 시술</h2><div class="gallery">' + promoItemsHtml(c, 'gallery') + '</div></section>');
+    h.push('<section class="sec reveal"><p class="kick">CONTACT</p><h2>전화 · 카톡 · 지도</h2><div class="contact-grid">' + (cbtns.join('') || '<a class="c-map" href="#top">전화로 문의해 주세요</a>') + '</div></section>');
+    h.push('<section class="qr-card reveal" id="qr-card"><div class="qr-box">' + promoQrCanvas(c) + '</div><b>' + c.e_name + ' QR 명함</b><span>' + (c.phone ? c.e_phone + ' · 휴대폰 카메라로 찍어 저장' : '휴대폰 카메라로 QR을 찍어 저장하세요') + '</span></section>');
+    h.push('<footer class="foot">' + promoFoot(c) + '</footer></div><div class="bar"><div class="bar-in">' + barBtns + '</div></div>');
+    h.push('<script>' + script + '<\/script></body></html>');
+    return h.join('');
+  }
+
+  function promoPageA(c) {
+    var works = c.items.slice(0, 8).map(function (it) { return { name: it.name, desc: it.desc || c.tagline, price: it.price, tag: it.tag || '', image: it.image }; });
+    var h1 = c.e_name + (c.tagline ? '<br><em>' + esc(c.tagline.slice(0, 28)) + '</em>' : '');
+    var words = [c.name];
+    if (c.tagline) words.push(c.tagline.slice(0, 18));
+    c.items.slice(0, 4).forEach(function (it) { words.push(it.name); });
+    var seq = words.map(function (w, i) { return '<span class="mq ' + (i % 2 === 0 ? 'fill' : 'out') + '">' + esc(w) + '</span><span class="prism"></span>'; }).join('');
+    var heroBtns = promoTelBtn(c, 'gold', '전화 상담') + '<a class="btn ghost" href="#work">포트폴리오 보기</a>';
+    var steps = [['01', '상담 · 문의', '전화 한 통, 또는 QR 명함으로 바로 연결됩니다.'], ['02', '맞춤 안내', '가게에 맞는 내용과 가격을 정확하게 안내드립니다.'], ['03', '진행 · 완성', '약속한 일정대로 꼼꼼하게 마무리합니다.'], ['04', '사후 관리', '완성 후에도 궁금한 점은 언제든 문의하세요.']]
+      .map(function (x) { return '<div class="step reveal"><span class="step-no">' + x[0] + '</span><div><b>' + x[1] + '</b><span>' + x[2] + '</span></div></div>'; }).join('');
+    var qrActions = promoTelBtn(c, 'gold', '전화 걸기') + (c.tel ? '<a class="btn ghost" href="sms:' + esc(c.tel) + '">문자 보내기</a>' : '');
+    var ctaBtns = promoTelBtn(c, 'gold', c.e_phone || '전화 문의') + ((c.address || c.region) ? '<a class="btn ghost" href="' + esc(c.kakao_map) + '" target="_blank" rel="noopener">길찾기</a>' : '');
+    var bcFoot = [c.e_address, c.hours].filter(function (x) { return x; }).join('<br>') || c.e_name;
+    var bcRole = c.e_region ? (c.e_region + ' · VIP MEMBER') : 'VIP MEMBER';
+    var script = PROMO_QR_JS + ';drawAllQR();(function(){'
+      + 'function eL(s){return String(s==null?"":s).replace(/[&<>]/g,function(ch){return {"&":"&amp;","<":"&lt;",">":"&gt;"}[ch];});}'
+      + 'try{var els=document.querySelectorAll(".reveal");if("IntersectionObserver" in window){var io=new IntersectionObserver(function(es){for(var i=0;i<es.length;i++){if(es[i].isIntersecting){es[i].target.classList.add("in");io.unobserve(es[i].target);}}},{threshold:.1});for(var j=0;j<els.length;j++)io.observe(els[j]);}else{for(var k=0;k<els.length;k++)els[k].classList.add("in");}}catch(e){var z=document.querySelectorAll(".reveal");for(var q=0;q<z.length;q++)z[q].classList.add("in");}'
+      + 'var W=' + JSON.stringify(works).replace(/</g, '\\u003c') + ';var TEL_LINK=' + JSON.stringify(c.tel ? ('<a class="btn gold" href="tel:' + esc(c.tel) + '">전화 상담</a>') : '') + ';'
+      + 'function openWork(i){var w=W[i];if(!w)return;var m=document.getElementById("workMask"),s=document.getElementById("workSheet");if(!m||!s)return;var med=w.image?"<div class=\\"sh-media\\"><img src=\\""+eL(w.image)+"\\" alt=\\"\\"></div>":"";s.innerHTML="<div class=\\"sheet-head\\"><b>"+eL(w.name)+"</b><button type=\\"button\\" class=\\"sheet-x\\" data-close-work aria-label=\\"닫기\\">×</button></div>"+med+"<span class=\\"sh-tag\\">"+eL(w.tag||"CASE STUDY")+"</span><p class=\\"sh-desc\\">"+eL(w.desc||"")+"</p><span class=\\"sh-price\\">"+(w.price?Number(w.price).toLocaleString("ko-KR")+"원":"상담 후 안내")+"</span><div class=\\"sh-cta\\">"+TEL_LINK+"<button type=\\"button\\" class=\\"btn ghost\\" data-close-work>닫기</button></div>";m.classList.add("show");}'
+      + 'document.addEventListener("click",function(ev){var t=ev.target;if(!t.closest)return;var wb=t.closest("[data-work]");if(wb){openWork(Number(wb.getAttribute("data-work")));return;}if(t.closest("[data-close-work]")||t.id==="workMask"){var m=document.getElementById("workMask");if(m)m.classList.remove("show");}});'
+      + 'try{var cv=document.getElementById("fx");if(cv&&!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)){var c2=cv.getContext("2d");var ps=[];function size(){cv.width=cv.offsetWidth||390;cv.height=cv.offsetHeight||600;}size();window.addEventListener("resize",size);for(var pi=0;pi<46;pi++){ps.push({x:Math.random()*cv.width,y:Math.random()*cv.height,r:0.6+Math.random()*1.8,vx:(Math.random()-.5)*.22,vy:-0.18-Math.random()*.42,a:.18+Math.random()*.55,h:Math.random()<.5?42:190});}function tick(){c2.clearRect(0,0,cv.width,cv.height);for(var i=0;i<ps.length;i++){var p=ps[i];p.x+=p.vx;p.y+=p.vy;if(p.y<-8){p.y=cv.height+8;p.x=Math.random()*cv.width;}if(p.x<-8)p.x=cv.width+8;if(p.x>cv.width+8)p.x=-8;c2.beginPath();c2.fillStyle="hsla("+p.h+",100%,78%,"+p.a+")";c2.arc(p.x,p.y,p.r,0,Math.PI*2);c2.fill();}requestAnimationFrame(tick);}tick();}}catch(e){}'
+      + '})();';
+    var h = [];
+    h.push('<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">');
+    h.push('<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#06060a">');
+    h.push('<title>' + c.e_name + ' · PREMIUM</title><style>' + PROMO_CSS_A + '</style></head><body>');
+    h.push('<header class="top"><div class="wrap top-in"><div class="brand">' + promoLogo(c) + '<b>' + c.e_name + '</b></div>' + (c.tel ? '<a class="top-call" href="tel:' + esc(c.tel) + '">전화</a>' : '') + '</div></header>');
+    h.push('<section class="hero"><div class="hero-bg"></div><div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i></div><canvas id="fx" aria-hidden="true"></canvas><div class="wrap">');
+    h.push('<span class="eyebrow">PREMIUM · ' + (c.e_region || 'OFFICIAL') + '</span><h1>' + h1 + '</h1>');
+    if (c.tagline) h.push('<p class="tag">' + esc(c.tagline) + '</p>');
+    if (c.description) h.push('<p class="desc">' + esc(c.description) + '</p>');
+    h.push('<div class="hero-btns">' + heroBtns + '</div></div></section>');
+    h.push('<div class="marquee" aria-hidden="true"><div class="marquee-track"><div class="marquee-group">' + seq + '</div><div class="marquee-group" aria-hidden="true">' + seq + '</div></div></div>');
+    h.push('<div class="wrap"><section class="sec" id="work"><p class="kick reveal">STUDIO</p><h2 class="reveal">선택받은 <em>스튜디오</em> 케이스</h2><p class="lead reveal">' + esc(c.description || (c.e_name + '의 대표 케이스를 모았습니다. 카드를 눌러 자세히 확인해 보세요.')) + '</p><div class="works">' + promoItemsHtml(c, 'studio') + '</div></section>');
+    h.push('<section class="sec" id="about"><p class="kick reveal">ABOUT</p><h2 class="reveal">만들어지는 <em>과정</em></h2><p class="lead reveal">' + esc(c.tagline || '정성과 시간을 담아 완성합니다.') + '</p><div class="steps">' + steps + (c.notice ? '<div class="step reveal" style="margin-top:10px"><span class="step-no">!</span><div><b>공지</b><span>' + esc(c.notice) + '</span></div></div>' : '') + '</div></section>');
+    h.push('<section class="qr-sec" id="qr"><p class="kick reveal">VIP BUSINESS CARD</p><h2 class="reveal">홀로그램 <em>QR 명함</em></h2><p class="lead reveal">카메라로 QR을 찍어 저장하면 아래 QR 명함이 그대로 손님 폰에 담깁니다.</p>');
+    h.push('<div class="bizcard reveal"><div class="bizcard-in"><span class="bc-vip">VIP MEMBER</span><div class="bc-qr">' + promoQrCanvas(c) + '</div><div class="bc-name">' + c.e_name + '</div><div class="bc-role">' + esc(bcRole) + '</div>' + (c.phone ? '<div class="bc-phone">' + c.e_phone + '</div>' : '') + '<div class="bc-foot">' + bcFoot + '</div></div></div>');
+    h.push('<div class="qr-actions reveal">' + qrActions + '</div></section>');
+    h.push('<section class="contact-cta reveal"><h2>' + c.e_name + '</h2><p>' + esc(c.price_note || (c.tagline ? c.tagline + ' · 지금 바로 문의해 주세요.' : '지금 바로 문의해 주세요.')) + '</p><div class="hero-btns" style="justify-content:center">' + ctaBtns + '</div></section>');
+    h.push('<footer class="foot">' + promoFoot(c) + '</footer></div><div class="bar"><div class="bar-in">' + promoTelBtn(c, 'gold', '전화 상담') + '<a class="btn ghost" href="#qr">QR 명함</a></div></div>');
+    h.push('<div class="sheet-mask" id="workMask" role="dialog" aria-modal="true" aria-label="케이스 스터디"><div class="sheet" id="workSheet"></div></div>');
+    h.push('<script>' + script + '<\/script></body></html>');
+    return h.join('');
+  }
+
+
   function partnerPage(ag) {
-    var th = P_THEMES[ag.theme || 'blue'] || P_THEMES.blue;
-    var accent = th.accent;
-    var total = 0;
-    var phone = ag.phone || '';
-    var tel = phone.replace(/[^0-9+]/g, '');
-    var art = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
-      "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 420'><circle cx='520' cy='80' r='130' fill='" + accent + "' opacity='.34'/>" +
-      "<rect x='390' y='120' width='180' height='240' rx='26' fill='#ffffff' opacity='.93'/>" +
-      "<rect x='414' y='152' width='132' height='96' rx='12' fill='" + accent + "' opacity='.25'/>" +
-      "<rect x='414' y='270' width='110' height='14' rx='7' fill='" + accent + "' opacity='.5'/>" +
-      "<rect x='414' y='300' width='76' height='14' rx='7' fill='" + accent + "' opacity='.35'/>" +
-      "<circle cx='120' cy='330' r='90' fill='#ffffff' opacity='.08'/></svg>");
-    var heroBg = 'url("' + art + '") right -10px center / 62% auto no-repeat, ' + th.bg;
-    var cover = str(ag.cover_image).indexOf('data:image/') === 0 ? ag.cover_image : '';
-    var logo = str(ag.logo_image).indexOf('data:image/') === 0 ? ag.logo_image : '';
-    return '<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">' +
-      '<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">' +
-      '<title>' + esc(ag.name) + ' - 지역 가게 홈페이지 제작 파트너</title>' +
-      '<style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}html,body{overflow-x:hidden}body{margin:0;background:#f3f6fb;color:#0f172a;touch-action:pan-y;' +
-      'font-family:Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;line-height:1.65;word-break:keep-all}' +
-      '.w{max-width:760px;margin:0 auto;padding:0 18px}input,textarea{-webkit-user-select:text;user-select:text;font-size:16px}' +
-      '.head{position:sticky;top:0;z-index:20;background:rgba(11,18,32,.96);color:#fff}.head-in{display:flex;align-items:center;justify-content:space-between;gap:10px;height:58px}' +
-      '.logo{display:flex;align-items:center;gap:9px;min-width:0}.logo img{width:34px;height:34px;border-radius:10px;object-fit:contain;background:#fff;padding:2px}' +
-      '.logo b{font-size:16px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:58vw}.logo small{display:block;font-size:11px;color:#94a3b8;font-weight:700}' +
-      '.call{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;background:#f59e0b;color:#1a1408;font-weight:900;font-size:13.5px;text-decoration:none;flex:none}' +
-      '.hero{position:relative;overflow:hidden;background:' + heroBg + ';color:#fff}' +
-      '.hero-cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.hero.has-cover::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,9,18,.58),rgba(5,9,18,.74))}' +
-      '.hero .w{position:relative;z-index:2;padding:34px 18px 38px}.hero .badge{display:inline-block;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.12);font-size:12px;font-weight:800;color:#e2e8f0}' +
-      '.hero h1{margin:14px 0 0;font-size:clamp(25px,7vw,40px);line-height:1.25;letter-spacing:-.03em;font-weight:900}.hero p{margin:12px 0 0;color:#cbd5e1;font-size:15px;line-height:1.7}' +
-      '.sec{padding:28px 0;border-top:1px solid #e2e8f0}h2{margin:0 0 12px;font-size:19px;font-weight:900}' +
-      '.cards{display:grid;gap:9px}.card{background:#fff;border:1px solid #dbe3ef;border-radius:15px;padding:15px}.card b{display:block;font-size:15px;font-weight:800}.card span{color:#475569;font-size:13.5px}' +
-      '.contact{background:linear-gradient(160deg,#0b1220,' + accent + ');color:#fff;border-radius:18px;padding:20px 18px}.contact h3{margin:0;font-size:18px;font-weight:900}.contact p{margin:6px 0 0;font-size:13.5px;color:#e2e8f0}' +
-      '.contact a.big{display:flex;align-items:center;justify-content:center;min-height:52px;margin-top:14px;border-radius:13px;background:#f59e0b;color:#1a1408;font-weight:900;font-size:17px;text-decoration:none}' +
-      '.foot{padding:22px 0 34px;color:#64748b;font-size:12.5px;line-height:1.8}.foot b{display:block;color:#0f172a;font-size:14px}' +
-      '</style></head><body>' +
-      '<header class="head"><div class="w head-in"><div class="logo">' + (logo ? '<img src="' + esc(logo) + '" alt="' + esc(ag.name) + ' 로고">' : '') +
-      '<span><b>' + esc(ag.name) + '</b><small>지역 가게 홈페이지 제작 파트너</small></span></div>' +
-      (phone ? '<a class="call" href="tel:' + esc(tel) + '">전화 상담</a>' : '') + '</div></header>' +
-      '<section class="hero' + (cover ? ' has-cover' : '') + '">' + (cover ? '<img class="hero-cover" src="' + esc(cover) + '" alt="대표 사진">' : '') +
-      '<div class="w"><span class="badge">' + esc(ag.region || '지역 담당 파트너') + ' · ' + th.badge + '</span>' +
-      '<h1>' + th.headline + '</h1><p>' + esc(ag.name) + '이(가) ' + esc(ag.region || '우리 지역') + ' 가게를 위해 ' + th.lead + '</p></div></section>' +
-      '<div class="w"><section class="sec"><h2>이런 걸 해 드립니다</h2><div class="cards">' +
-      '<div class="card"><b>가게 홈페이지 30종 업종 템플릿</b><span>QR 한 장으로 손님이 바로 주문·예약</span></div>' +
-      '<div class="card"><b>실시간 주문 접수판</b><span>주문 알림·접수 확인·처리 완료까지 한 화면</span></div>' +
-      '<div class="card"><b>라이더 배차 연동</b><span>배송요청 → 배차 → 픽업 → 완료까지 자동</span></div>' +
-      '<div class="card"><b>예약·출장 요청</b><span>미용·세차·수리 업종은 예약/출장 접수로 전환</span></div>' +
-      '</div></section>' +
-      '<section class="sec"><h2>담당 파트너</h2><div class="contact"><h3>' + esc(ag.name) + '</h3>' +
-      '<p>' + esc(ag.region || '') + ' · 담당 ' + esc(ag.manager || '담당자') + ' · 운영 중인 가게 ' + total + '곳</p>' +
-      (ag.memo ? '<p>' + esc(ag.memo) + '</p>' : '') +
-      (phone ? '<a class="big" href="tel:' + esc(tel) + '">' + esc(phone) + ' 전화 상담</a>' : '') + '</div></section>' +
-      '<div class="foot"><b>' + esc(ag.name) + ' · 지역 가게 홈페이지 제작 파트너</b>담당 지역 ' + esc(ag.region || '') + ' · 담당자 ' + esc(ag.manager || '담당자') + (phone ? '<br>연락처 ' + esc(phone) : '') + '</div></div></body></html>';
+    // 파트너 내 홈페이지 = 파트너 홍보 등급(A/B/C, 기본 B · 중급형) 홍보 템플릿
+    return promoPage(ag, ag.grade || 'B', true);
   }
 
   /* --------------------------------------------------------- fetch 가로채기 */
@@ -1657,11 +1885,15 @@
       if (nativeFetch) return nativeFetch(input, init);
       return Promise.reject(new Error('network disabled'));
     }
-    var path = 'api/' + m[1].replace(/[?#].*$/, '');
+    var fullPath = 'api/' + m[1];
+    var qidx = fullPath.indexOf('?');
+    var queryStr = qidx >= 0 ? fullPath.slice(qidx) : '';
+    var path = fullPath.replace(/[?#].*$/, '');
     var body = null;
     if (init && init.body) {
       try { body = JSON.parse(init.body); } catch (e) { body = null; }
     }
+    if (queryStr) { if (!body || typeof body !== 'object') body = {}; var qp = queryStr.slice(1).split('&'); for (var qi = 0; qi < qp.length; qi++) { var kv = qp[qi].split('='); if (kv[0]) body[decodeURIComponent(kv[0])] = decodeURIComponent(kv.slice(1).join('=') || ''); } }
     var out;
     try {
       out = route(method, path, body || {});
@@ -1700,7 +1932,27 @@
     }
     return location.origin + baseDir() + 'view.html?partner=' + id;
   };
+  window.BW_DEMO_RIDER_MANIFEST = function (name) {
+    try {
+      var base = location.origin + baseDir();
+      var man = {
+        id: base + 'rider/', name: name || 'Station 라이더', short_name: name || 'Station 라이더',
+        start_url: base + 'rider/', scope: base + 'rider/', display: 'standalone',
+        background_color: '#0d0f13', theme_color: '#0d0f13',
+        icons: [
+          { src: base + 'icon-rider-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+          { src: base + 'icon-rider-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+        ]
+      };
+      var blob = new Blob([JSON.stringify(man)], { type: 'application/manifest+json' });
+      return URL.createObjectURL(blob);
+    } catch (e) { return './manifest.json'; }
+  };
   window.BW_DEMO = {
+    firstStoreId: function () {
+      for (var i = 0; i < DB.stores.length; i++) if (DB.stores[i].status !== 'paused') return DB.stores[i].id;
+      return 0;
+    },
     storePageById: function (id) {
       var s = findStore(id);
       return s ? storePage(s) : null;
@@ -1716,8 +1968,8 @@
         'font-family:Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;padding:24px;text-align:center}' +
         'p{color:#9aa4b3;font-size:14px;line-height:1.7}a{color:#60a5fa}</style></head>' +
         '<body><div><h1 style="font-size:20px">가게 홈페이지를 찾을 수 없습니다</h1>' +
-        '<p>시연용 데모라 이 기기에는 해당 가게 정보가 없습니다.<br>바로웹 화면에서 가게를 다시 열어 주세요.</p>' +
-        '<p><a href="./index.html">바로웹 열기</a></p></div></body></html>';
+        '<p>시연용 데모라 이 기기에는 해당 가게 정보가 없습니다.<br>Station 화면에서 가게를 다시 열어 주세요.</p>' +
+        '<p><a href="./index.html">Station 열기</a></p></div></body></html>';
     },
     reset: function () { DB = seed(); saveDb(); }
   };

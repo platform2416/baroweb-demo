@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "바로웹",
-  "short_name": "바로웹",
+  "name": "Station",
+  "short_name": "Station",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

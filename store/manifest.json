@@ -1,7 +1,7 @@
 {
   "id": "/baroweb-demo/store/",
-  "name": "바로웹 가맹점",
-  "short_name": "바로웹 가맹점",
+  "name": "Station 가맹점",
+  "short_name": "Station 가맹점",
   "start_url": "/baroweb-demo/store/",
   "scope": "/baroweb-demo/store/",
   "display": "standalone",
