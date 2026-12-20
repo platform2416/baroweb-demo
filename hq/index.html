@@ -2,7 +2,7 @@
 <html lang="ko" data-wide data-theme="dark">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="robots" content="noindex, nofollow">
 <script src="../demo-data.js"></script>
 <script src="../demo.js"></script>
@@ -273,7 +273,8 @@
 
   /* overlay / sheet */
   .overlay{position:fixed;inset:0;z-index:70;background:rgba(4,6,10,.74);display:flex;align-items:flex-end;justify-content:center;padding:0}
-  .sheet{width:100%;max-width:560px;max-height:92vh;max-height:92dvh;display:flex;flex-direction:column;background:var(--card);border-radius:22px 22px 0 0;overflow:hidden}
+  /* 2026-12-20: 폰 키보드가 올라오면(--vvh) 키보드 영역을 뺀 높이 안에 시트가 들어오게 — .sheet-foot 버튼이 키보드에 가리지 않는다 */
+  .sheet{width:100%;max-width:560px;max-height:92vh;max-height:min(92dvh, calc(var(--vvh, 100dvh) * 0.96));display:flex;flex-direction:column;background:var(--card);border-radius:22px 22px 0 0;overflow:hidden}
   .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 12px 8px 18px;flex:none}
   .sheet-head h3{margin:0;font-size:17px;font-weight:800;letter-spacing:-.02em}
   .sheet-body{padding:4px 18px 10px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;flex:1;min-height:0}
@@ -355,10 +356,13 @@
   .theme-chip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
   .theme-chip.on{border-color:#60a5fa;background:rgba(37,99,235,.24)}
   .theme-cycle{width:100%;margin-top:6px}
-  .partner-decor{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px}
-  .partner-decor .decor-title{font-size:12.5px;font-weight:800;color:var(--muted);letter-spacing:.02em}
-  .partner-decor .cover-admin{padding:8px}
-  .partner-decor .form-hint{margin-top:0}
+  /* 2026-12-20: 파트너 로그인 직후 내 홈페이지 전체 화면 · 우하단 관리 버튼 · 맨 하단 링크 복사 */
+  body.partner-fs-on{padding-bottom:0;background:#06060a}
+  body.partner-fs-on .wrap{max-width:none;padding:0}
+  .partner-fs{position:relative;width:100%;height:100vh;height:100svh;overflow:hidden;background:#06060a}
+  .partner-fs iframe{display:block;width:100%;height:100%;border:0;background:#06060a}
+  .partner-admin-btn{position:fixed;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:76;box-shadow:0 12px 30px rgba(0,0,0,.5)}
+  .partner-bottom{display:flex;justify-content:center;padding:20px 16px calc(18px + env(safe-area-inset-bottom))}
 
   /* 가맹점 만료 배지 · 구매/정산 정보 */
   .exp-badge{display:inline-flex;align-items:center;white-space:nowrap;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;line-height:1.5;background:var(--accent-soft);color:#93c5fd;flex:none}
@@ -423,6 +427,14 @@
   .eye-btn svg{width:20px;height:20px}
   .eye-btn.on{color:#93c5fd}
   .half-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
+  /* 2026-12-20: 가맹점 주소 검색 · 운영시간 선택 (입력칸 옆 버튼) */
+  .with-btn{display:flex;gap:6px;align-items:stretch;min-width:0}
+  .with-btn input{flex:1;min-width:0}
+  .with-btn .btn{flex:none;min-height:44px}
+  .hours-overlay{z-index:125!important}
+  .hours-sheet .seg.kind-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%}
+  .hours-sheet .seg.kind-seg .kind-btn{min-height:44px;border-radius:10px;border:0;background:var(--fill2);color:var(--text);font-size:13px;font-weight:800;cursor:pointer;padding:0 6px}
+  .hours-sheet .seg.kind-seg .kind-btn.on{background:var(--accent);color:#fff}
   @media(max-width:420px){ .half-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} }
   .badge-partner{display:inline-flex;align-items:center;flex:none;max-width:48vw;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;line-height:1.5;background:rgba(16,185,129,.16);color:#6ee7b7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
   .badge-partner.direct{background:var(--accent-soft);color:#93c5fd}
@@ -430,11 +442,6 @@
   .link-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
   .link-box{flex:1 1 150px;min-width:0;font-size:12px;color:var(--muted);background:var(--fill);border-radius:10px;padding:8px 10px;line-height:1.45;overflow-wrap:anywhere}
   .link-row .btn{flex:none}
-  .decor-line{display:flex;align-items:center;gap:7px;min-width:0;flex-wrap:nowrap}
-  .decor-line .cover-thumb{width:58px;height:44px;flex:none}
-  .decor-line .file-btn{flex:none;padding:0 10px;font-size:12.5px;min-height:44px}
-  .decor-line .btn{flex:none;min-height:44px;padding:0 9px}
-  .decor-line .file-btn svg{width:15px;height:15px}
   .theme-preview{border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#0b1220;margin-top:8px;padding:10px;display:flex;justify-content:center}
   .theme-preview .tp-hero{padding:18px 14px;color:#fff;background-size:cover;background-position:center}
   .theme-preview .tp-hero b{display:block;font-size:16px;font-weight:900;line-height:1.3}
@@ -514,30 +521,14 @@
   <section id="partnerView" hidden>
     <div id="partnerGate"></div>
     <div id="partnerMain" hidden>
-    <div class="app-head" id="partnerHead">
-      <div class="app-head-top">
-        <h2 id="partnerTitle">내 홈페이지</h2>
-        <span class="dot on" id="partnerStatus">운영 중</span>
+      <!-- 2026-12-20: 파트너 로그인 직후 = 내 홈페이지 전체 화면. 관리 기능은 우하단 [관리] 버튼 패널, 링크 복사는 맨 하단 한 곳 -->
+      <div class="partner-fs" id="partnerDecor">
+        <iframe id="partnerLivePreview" title="내 홈페이지"></iframe>
+        <button type="button" class="btn primary partner-admin-btn" data-action="open-partner-admin" id="partnerAdminBtn">관리</button>
       </div>
-      <div class="link-row">
-        <div class="link-box" id="partnerLink"></div>
-        <button type="button" class="btn sm soft" data-action="copy-partner-link" id="partnerCopyBtn">링크 복사</button>
-        <button type="button" class="btn sm soft" data-action="preview-partner" id="partnerPreviewBtn">내 홈페이지 보기</button>
-        <button type="button" class="btn sm soft" data-action="open-pw-modal" data-kind="partner" id="partnerPwBtn">비밀번호 변경</button>
-        <button type="button" class="btn sm soft" data-action="wa-register" data-kind="partner" id="partnerWaBtn" hidden>👆 지문인증</button>
-        <button type="button" class="btn sm soft" data-action="partner-logout" id="partnerLogoutBtn">로그아웃</button>
+      <div class="partner-bottom">
+        <button type="button" class="btn soft" data-action="copy-partner-link" id="partnerCopyBtn">링크 복사</button>
       </div>
-      <div id="partnerBanner"></div>
-      <div class="partner-decor" id="partnerDecor"></div>
-    </div>
-    <div class="sec-head">
-      <div>
-        <h2>내 가맹점</h2>
-        <p class="sec-sub" id="myStoreSub"></p>
-      </div>
-      <button type="button" class="btn primary" data-action="create-store" id="partnerCreateBtn">+ 가맹점 생성</button>
-    </div>
-    <div class="row-list" id="myStoreList"></div>
     </div>
   </section>
 
@@ -586,6 +577,7 @@
 
 <div id="modalRoot"></div>
 <div id="confirmRoot"></div>
+<div id="hoursRoot"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
 (function(){
@@ -909,6 +901,8 @@
     hq.hidden = state.role !== 'hq';
     pv.hidden = state.role !== 'partner';
     sv.hidden = state.role !== 'store';
+    var pfsAg = state.role === 'partner' ? currentAgency() : null;
+    document.body.classList.toggle('partner-fs-on', !!(pfsAg && isPartnerAuthed(pfsAg.id)));
     if (state.role === 'hq') {
       renderHq();
     } else if (state.role === 'partner') {
@@ -1229,58 +1223,16 @@
     body.innerHTML = html;
   }
 
-  function updatePartnerThemeLabel(id){
-    var el = $('partnerThemeName');
-    if (el) el.textContent = '배경: ' + themeInfo(id).label;
-  }
-
   function loadPartnerLivePreview(id){
     var ifr = $('partnerLivePreview');
     if (!ifr) return;
+    if (state.partnerPreviewId === id && ifr.getAttribute('srcdoc')) return;
     api('GET', 'api/agencies/' + id + '/preview').then(function(p){
       var el = $('partnerLivePreview');
       if (!el || state.role !== 'partner' || state.agencyId !== id) return;
       el.srcdoc = p.html || '';
       state.partnerPreviewId = id;
     }).catch(function(){});
-  }
-
-  function renderPartnerDecor(ag){
-    var el = $('partnerDecor');
-    if (!el) return;
-    if (!ag){
-      el.innerHTML = '';
-      el.hidden = true;
-      return;
-    }
-    el.hidden = false;
-    var cover = ag.cover_image || '', logo = ag.logo_image || '';
-    var th = themeInfo(ag.theme || 'aurora');
-    el.innerHTML =
-      '<div class="decor-line">' +
-        (cover ? '<div class="cover-thumb" id="pvCoverThumb"><img src="' + esc(cover) + '" alt="대표 사진"></div>' : '<div class="cover-thumb" id="pvCoverThumb">사진</div>') +
-        '<input type="file" id="partnerCoverFile" accept="image/*" hidden>' +
-        '<label class="file-btn" for="partnerCoverFile">' + ICO.photo + '</label>' +
-        (cover ? '<button type="button" class="btn sm danger" data-action="remove-partner-cover" aria-label="대표 사진 삭제">×</button>' : '') +
-        (logo ? '<div class="cover-thumb" id="pvLogoThumb"><img src="' + esc(logo) + '" alt="파트너 로고"></div>' : '<div class="cover-thumb" id="pvLogoThumb">로고</div>') +
-        '<input type="file" id="partnerLogoFile" accept="image/*" hidden>' +
-        '<label class="file-btn" for="partnerLogoFile">' + ICO.photo + '</label>' +
-        (logo ? '<button type="button" class="btn sm danger" data-action="remove-partner-logo" aria-label="로고 삭제">×</button>' : '') +
-      '</div>' +
-      '<div class="theme-row"><span class="theme-now" id="partnerThemeName">배경: ' + esc(th.label) + '</span>' +
-        '<button type="button" class="btn sm soft" data-action="cycle-partner-theme" id="partnerThemeCycle">↻ 배경 새로고침</button></div>' +
-      '<div class="theme-preview"><iframe id="partnerLivePreview" title="내 홈페이지 미리보기"></iframe></div>';
-    var cf = $('partnerCoverFile');
-    if (cf) cf.addEventListener('change', function(e){
-      var f = e.target.files && e.target.files[0];
-      if (f) handleAgencyCoverFile(f, 'partner');
-    });
-    var lf = $('partnerLogoFile');
-    if (lf) lf.addEventListener('change', function(e){
-      var f = e.target.files && e.target.files[0];
-      if (f) handleAgencyLogoFile(f, 'partner');
-    });
-    loadPartnerLivePreview(ag.id);
   }
 
   function partnerGateHtml(){
@@ -1300,6 +1252,85 @@
     '</div>';
   }
 
+  // 2026-12-20: 파트너 로그인 직후 화면 = 내 홈페이지 전체 화면(저장된 테마 aurora 그대로).
+  //            사진·로고 업로드, 테마 순환 버튼, 상단 주소 칸·[내 홈페이지 보기] 버튼은 없다.
+  function renderPartnerDecor(ag){
+    var el = $('partnerDecor');
+    if (!el) return;
+    if (!ag){ el.hidden = true; return; }
+    el.hidden = false;
+    loadPartnerLivePreview(ag.id);
+  }
+
+  // 파트너 관리 패널(시트): 가맹점 목록·생성 · 비밀번호 변경 · 지문인증 · 로그아웃
+  function partnerAdminHtml(ag){
+    return '<div class="overlay">' +
+      '<div class="sheet" role="dialog" aria-modal="true" aria-label="파트너 관리" id="partnerAdminSheet">' +
+        '<div class="sheet-head"><h3>관리</h3>' +
+          '<button type="button" class="icon-btn" data-action="close-modal" aria-label="닫기">' + ICO.close + '</button></div>' +
+        '<div class="sheet-body">' +
+          '<div class="app-head-top">' +
+            '<h2 id="partnerTitle">' + esc(ag.name) + '</h2>' +
+            '<span class="dot on" id="partnerStatus">운영 중</span>' +
+          '</div>' +
+          '<div id="partnerBanner"></div>' +
+          '<div class="link-row" style="margin-top:10px">' +
+            '<button type="button" class="btn sm soft" data-action="open-pw-modal" data-kind="partner" id="partnerPwBtn">비밀번호 변경</button>' +
+            '<button type="button" class="btn sm soft" data-action="wa-register" data-kind="partner" id="partnerWaBtn" hidden>👆 지문인증</button>' +
+            '<button type="button" class="btn sm soft" data-action="partner-logout" id="partnerLogoutBtn">로그아웃</button>' +
+          '</div>' +
+          '<div class="settings-sec" style="margin-top:14px">' +
+            '<div class="sec-head" style="margin:0 0 8px">' +
+              '<div><h4 style="margin:0;font-size:14.5px;font-weight:800">내 가맹점 <span class="sec-sub" id="myStoreSub"></span></h4></div>' +
+              '<button type="button" class="btn primary sm" data-action="create-store" id="partnerCreateBtn">+ 가맹점 생성</button>' +
+            '</div>' +
+            '<div class="row-list" id="myStoreList"></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="sheet-foot"><button type="button" class="btn soft" data-action="close-modal">닫기</button></div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function fillPartnerAdmin(ag){
+    var list = $('myStoreList');
+    if (!list || !ag) return;   // 관리 패널이 열려 있을 때만 갱신
+    var title = $('partnerTitle'), statusEl = $('partnerStatus'), banner = $('partnerBanner');
+    var btn = $('partnerCreateBtn');
+    if (title) title.textContent = ag.name;
+    var locked = ag.status !== 'active';
+    if (statusEl){ statusEl.className = 'dot ' + (locked ? 'off' : 'on'); statusEl.textContent = locked ? '운영 정지' : '운영 중'; }
+    var pwb = $('partnerWaBtn');
+    if (pwb) {
+      pwb.hidden = !waSupported();
+      var preg = waFlag('partner');
+      pwb.textContent = preg ? '👆 지문인증 해제' : '👆 지문인증';
+      pwb.setAttribute('data-action', preg ? 'wa-unregister' : 'wa-register');
+      pwb.setAttribute('data-kind', 'partner');
+    }
+    if (banner) banner.innerHTML = locked
+      ? '<div class="banner warn">' + ICO.warn +
+        '<div>파트너 운영이 일시 중지되었습니다. 소속 가맹점 홈페이지·주문·점주 화면도 모두 “운영 일시 중지”로 바뀝니다.</div></div>'
+      : '';
+    var mine = state.data.stores.filter(function(s){ return s.agency_id === ag.id; });
+    var sub = $('myStoreSub'); if (sub) sub.textContent = mine.length + '곳';
+    if (btn) { btn.disabled = locked; btn.title = locked ? '정지된 파트너는 가맹점을 생성할 수 없습니다' : ''; }
+    if (!mine.length) {
+      list.innerHTML = emptyHtml('소속 가맹점이 없습니다.',
+        locked ? '파트너 운영이 재개되면 가맹점을 생성할 수 있습니다.' : '“+ 가맹점 생성”으로 첫 가맹점을 만들어 보세요.');
+      return;
+    }
+    list.innerHTML = mine.map(function(s){ return storeRowHtml(s, { agencyMode: true, locked: locked }); }).join('');
+  }
+
+  function openPartnerAdmin(){
+    var ag = currentAgency();
+    if (!ag || !isPartnerAuthed(ag.id)) return;
+    state.modal = { type: 'partner-admin' };
+    openOverlay(partnerAdminHtml(ag));
+    fillPartnerAdmin(ag);
+  }
+
   function renderPartnerView(){
     var ag = currentAgency();
     var gateEl = $('partnerGate');
@@ -1313,39 +1344,8 @@
     }
     if (gateEl) gateEl.innerHTML = '';
     if (mainEl) mainEl.hidden = false;
-    var title = $('partnerTitle'), statusEl = $('partnerStatus'), banner = $('partnerBanner');
-    var btn = $('partnerCreateBtn'), list = $('myStoreList');
-    var pvBtn = $('partnerPreviewBtn');
-    title.textContent = ag.name;
-    var locked = ag.status !== 'active';
-    statusEl.className = 'dot ' + (locked ? 'off' : 'on');
-    statusEl.textContent = locked ? '운영 정지' : '운영 중';
-    $('partnerLink').textContent = partnerUrl(ag.id);
-    pvBtn.setAttribute('data-id', ag.id);
-    pvBtn.disabled = false;
-    var pwb = $('partnerWaBtn');
-    if (pwb) {
-      pwb.hidden = !waSupported();
-      var preg = waFlag('partner');
-      pwb.textContent = preg ? '👆 지문인증 해제' : '👆 지문인증';
-      pwb.setAttribute('data-action', preg ? 'wa-unregister' : 'wa-register');
-      pwb.setAttribute('data-kind', 'partner');
-    }
-    banner.innerHTML = locked
-      ? '<div class="banner warn">' + ICO.warn +
-        '<div>파트너 운영이 일시 중지되었습니다. 소속 가맹점 홈페이지·주문·점주 화면도 모두 “운영 일시 중지”로 바뀝니다.</div></div>'
-      : '';
     renderPartnerDecor(ag);
-    var mine = state.data.stores.filter(function(s){ return s.agency_id === ag.id; });
-    $('myStoreSub').textContent = mine.length + '곳';
-    btn.disabled = locked;
-    btn.title = locked ? '정지된 파트너는 가맹점을 생성할 수 없습니다' : '';
-    if (!mine.length) {
-      list.innerHTML = emptyHtml('소속 가맹점이 없습니다.',
-        locked ? '파트너 운영이 재개되면 가맹점을 생성할 수 있습니다.' : '“+ 가맹점 생성”으로 첫 가맹점을 만들어 보세요.');
-      return;
-    }
-    list.innerHTML = mine.map(function(s){ return storeRowHtml(s, { agencyMode: true, locked: locked }); }).join('');
+    fillPartnerAdmin(ag);
   }
 
   // ------------------------------------------------------------------ owner view
@@ -2499,8 +2499,9 @@
   function syncPageScrollLock(){
     var modalOpen = !!($('modalRoot') && $('modalRoot').innerHTML);
     var confirmOpen = !!($('confirmRoot') && $('confirmRoot').innerHTML);
-    if (modalOpen || confirmOpen) lockPageScroll(); else unlockPageScroll();
-    document.body.classList.toggle('modal-open', modalOpen || confirmOpen);
+    var hoursOpen = !!($('hoursRoot') && $('hoursRoot').innerHTML);
+    if (modalOpen || confirmOpen || hoursOpen) lockPageScroll(); else unlockPageScroll();
+    document.body.classList.toggle('modal-open', modalOpen || confirmOpen || hoursOpen);
   }
   function openOverlay(html){
     var root = $('modalRoot');
@@ -2820,53 +2821,21 @@
     updateRegionSummary();
   }
 
-  function handleAgencyCoverFile(file, ctxName){
+  function handleAgencyCoverFile(file){
     readImageFile(file, 1280, function(dataUrl){
-      if (ctxName === 'form'){
-        if (!state.modal || state.modal.type !== 'agency') return;
-        state.modal.cover = dataUrl;
-        var pv = $('ag-coverPrev'); if (pv) pv.innerHTML = '<img src="' + esc(dataUrl) + '" alt="대표 사진">';
-        var rm = $('ag-coverRemove'); if (rm) rm.hidden = false;
-        return;
-      }
-      var ag = currentAgency(); if (!ag) return;
-      patchAgencyDecor(ag.id, { cover_image: dataUrl }, '대표 사진을 저장했습니다. 내 홈페이지에 바로 반영됩니다.');
+      if (!state.modal || state.modal.type !== 'agency') return;
+      state.modal.cover = dataUrl;
+      var pv = $('ag-coverPrev'); if (pv) pv.innerHTML = '<img src="' + esc(dataUrl) + '" alt="대표 사진">';
+      var rm = $('ag-coverRemove'); if (rm) rm.hidden = false;
     });
   }
-  function handleAgencyLogoFile(file, ctxName){
+  function handleAgencyLogoFile(file){
     readImageFile(file, 480, function(dataUrl){
-      if (ctxName === 'form'){
-        if (!state.modal || state.modal.type !== 'agency') return;
-        state.modal.logo = dataUrl;
-        var pv = $('ag-logoPrev'); if (pv) pv.innerHTML = '<img src="' + esc(dataUrl) + '" alt="파트너 로고">';
-        var rm = $('ag-logoRemove'); if (rm) rm.hidden = false;
-        return;
-      }
-      var ag = currentAgency(); if (!ag) return;
-      patchAgencyDecor(ag.id, { logo_image: dataUrl }, '로고 이미지를 저장했습니다. 내 홈페이지 이름 옆에 바로 반영됩니다.');
+      if (!state.modal || state.modal.type !== 'agency') return;
+      state.modal.logo = dataUrl;
+      var pv = $('ag-logoPrev'); if (pv) pv.innerHTML = '<img src="' + esc(dataUrl) + '" alt="파트너 로고">';
+      var rm = $('ag-logoRemove'); if (rm) rm.hidden = false;
     });
-  }
-  function patchAgencyDecor(aid, payload, okMsg){
-    if (state.busy) return Promise.resolve();
-    state.busy = true;
-    // 파트너 화면에서 보내는 꾸미기·비번 변경 요청은 좌표·도메인을 못 바꿈(본사 전용)
-    if (state.role === 'partner' && payload && typeof payload === 'object') payload = Object.assign({ actor: 'partner' }, payload);
-    return api('PATCH', 'api/agencies/' + aid, payload).then(function(){
-      state.busy = false;
-      toast(okMsg);
-      return refresh().then(function(){
-        if (state.role === 'partner') loadPartnerLivePreview(aid);
-      });
-    }).catch(function(e){ state.busy = false; toast(e.message || '저장하지 못했습니다.'); });
-  }
-  function updateAgencyModalThemeDom(themeId){
-    var m = state.modal;
-    if (!m || m.type !== 'agency') return;
-    m.theme = themeId;
-    var nm = $('agThemeName');
-    if (nm) nm.textContent = '배경: ' + themeInfo(themeId).label;
-    var pv = $('agThemePreview');
-    if (pv) pv.innerHTML = themePreviewHtml(themeId);
   }
   function updateRegionSummary(){
     var m = state.modal;
@@ -2886,9 +2855,8 @@
     state.modal = {
       type: 'agency', id: agency ? agency.id : null, autoMemo: !(a.memo || '').trim(),
       regSido: initSido, regSel: parsedRegion.selected.slice(), regExtra: parsedRegion.extra.slice(),
-      cover: a.cover_image || '', logo: a.logo_image || '', theme: a.theme || 'aurora'
+      cover: a.cover_image || '', logo: a.logo_image || '', theme: 'aurora'
     };
-    var agTheme = themeInfo(state.modal.theme);
     var agCover = state.modal.cover, agLogo = state.modal.logo;
     var regCount = state.modal.regSel.length + state.modal.regExtra.length;
     openOverlay(
@@ -2934,10 +2902,6 @@
                     '<label class="file-btn" for="ag-logoFile">' + ICO.photo + ' 로고 선택</label>' +
                     '<button type="button" class="btn sm danger" data-action="form-remove-agency-logo" id="ag-logoRemove"' + (agLogo ? '' : ' hidden') + '>로고 삭제</button></div>' +
                 '</div>' +
-              '</div>' +
-              '<div class="decor-block"><div class="theme-row"><span class="theme-now" id="agThemeName">배경: ' + esc(agTheme.label) + '</span>' +
-                '<button type="button" class="btn sm soft" data-action="cycle-agency-theme" id="agThemeCycle">↻ 배경 새로고침</button></div>' +
-                '<div class="theme-preview" id="agThemePreview">' + themePreviewHtml(agTheme.id) + '</div>' +
               '</div>' +
             '</div>' +
             '<p class="form-err" id="formErr" role="alert" hidden></p>' +
@@ -2994,7 +2958,7 @@
     for (var i = 0; i < tpls.length; i++) if (tpls[i].id === s.template) tplObj = tpls[i];
     var catId = tplObj ? tplObj.category : (cats.length ? cats[0].id : 'food');
     var autoInd = !s.industry || (tplObj && s.industry === tplObj.name);
-    state.modal = { type: 'store', id: store ? store.id : null, cat: catId, autoInd: autoInd, cover: s.cover_image || '', theme: themeInfo(s.theme || 'aurora').id };
+    state.modal = { type: 'store', id: store ? store.id : null, cat: catId, autoInd: autoInd, cover: s.cover_image || '', theme: 'aurora' };
 
     var catBtns = cats.map(function(c){
       var on = c.id === catId;
@@ -3027,22 +2991,7 @@
       '</div>' +
       '<input type="hidden" name="kind" id="st-kind" value="' + curKind + '">' +
       '<p class="split-hint" id="kindHint">' + (curKind === 'promo' ? '홍보형 · 장바구니·결제·배송요청 없이 고급형 홍보 홈페이지만 보여 줍니다.' : '주문형 · 배달·예약·출장·라이더 배차까지 기존 주문 홈페이지.') + '</p></div>';
-    var stTheme = themeInfo(s.theme || 'aurora');
-    var themeField = '<div class="field" id="st-themeField"><span class="field-label">홍보형 배경 테마 (5종)</span>' +
-      '<div class="theme-row"><span class="theme-now" id="stThemeName">배경: ' + esc(stTheme.label) + '</span>' +
-      '<button type="button" class="btn sm soft" data-action="cycle-store-theme" id="stThemeCycle">↻ 배경 새로고침</button></div>' +
-      '<div class="theme-preview" id="stThemePreview">' + themePreviewHtml(stTheme.id) + '</div>' +
-      '<p class="split-hint">배경 새로고침을 누르면 골드·퍼플 오로라 → 에메랄드·시안 네온 → 로즈골드·루비 프리즘 → 코발트·사파이어 → 샴페인·실버 모노크롬 순서로 바뀝니다. 홍보형에 적용됩니다.</p></div>';
-
-    openOverlay(
-      '<div class="overlay">' +
-        '<form class="sheet" id="storeForm" novalidate>' +
-          '<div class="sheet-head"><h3>' + (store ? '가맹점 수정' : '가맹점 생성') + '</h3>' +
-            '<button type="button" class="icon-btn" data-action="close-modal" aria-label="닫기">' + ICO.close + '</button></div>' +
-          '<div class="sheet-body">' +
-            fieldHtml('st-name', '가맹점 이름', '<input id="st-name" name="name" type="text" maxlength="80" autocomplete="off" placeholder="예: 너구리대피소" value="' + esc(s.name) + '">', true) +
-            kindField + themeField +
-            '<div class="field"><span class="field-label">업종 템플릿 (30종) <em>*</em></span>' +
+    var tplField = '<div class="field" id="st-tplField"' + (curKind === 'promo' ? ' hidden' : '') + '><span class="field-label">업종 템플릿 (30종) <em>*</em></span>' +
               '<div class="split-pick">' +
                 '<div class="split-col split-cat"><div class="split-head">업태</div><div class="cat-list" role="tablist" aria-label="업태">' + catBtns + '</div></div>' +
                 '<div class="split-col split-ind"><div class="split-head"><span>업종</span><span id="indPickName"></span></div>' +
@@ -3050,21 +2999,40 @@
               '</div>' +
               '<p class="split-hint" id="tplHint"></p>' +
               '<input type="hidden" name="template" id="st-template" value="' + esc(s.template) + '">' +
-            '</div>' +
+            '</div>';
+    // 2026-12-20: 홍보형은 업종 템플릿 30종 그리드 대신 고급형 단일 디자인(나는단골이다 v3) 안내 한 줄만 보여 준다
+    var tplPromoNote = '<div class="field" id="st-tplPromoNote"' + (curKind === 'promo' ? '' : ' hidden') + '>' +
+              '<span class="field-label">홍보형 홈페이지</span>' +
+              '<p class="split-hint">홍보형은 업종 템플릿 없이 나는단골이다 v3 고급형 단일 디자인(골드·퍼플 오로라)으로 만들어집니다. 아래 업종명은 사진 선택에 쓰입니다.</p>' +
+            '</div>';
+    openOverlay(
+      '<div class="overlay">' +
+        '<form class="sheet" id="storeForm" novalidate>' +
+          '<div class="sheet-head"><h3>' + (store ? '가맹점 수정' : '가맹점 생성') + '</h3>' +
+            '<button type="button" class="icon-btn" data-action="close-modal" aria-label="닫기">' + ICO.close + '</button></div>' +
+          '<div class="sheet-body">' +
+            fieldHtml('st-name', '가맹점 이름', '<input id="st-name" name="name" type="text" maxlength="80" autocomplete="off" value="' + esc(s.name) + '">', true) +
+            kindField + tplField + tplPromoNote +
             fieldHtml('st-industry', '업종명', '<input id="st-industry" name="industry" type="text" maxlength="40" autocomplete="off" placeholder="업종을 고르면 자동으로 채워집니다" value="' + esc(s.industry) + '">') +
-            fieldHtml('st-phone', '전화번호', '<input id="st-phone" name="phone" type="tel" inputmode="tel" maxlength="30" autocomplete="off" placeholder="예: 010-1234-5678" value="' + esc(s.phone) + '">') +
-            fieldHtml('st-region', '서비스 지역', '<input id="st-region" name="region" type="text" maxlength="60" autocomplete="off" placeholder="예: 서산·당진·태안" value="' + esc(s.region) + '">') +
-            fieldHtml('st-address', '주소', '<input id="st-address" name="address" type="text" maxlength="120" autocomplete="off" placeholder="예: 충남 서산시 중앙로" value="' + esc(s.address) + '">') +
+            fieldHtml('st-phone', '전화번호', '<input id="st-phone" name="phone" type="tel" inputmode="tel" maxlength="30" autocomplete="off" value="' + esc(s.phone) + '">') +
+            fieldHtml('st-region', '서비스 지역', '<input id="st-region" name="region" type="text" maxlength="60" autocomplete="off" value="' + esc(s.region) + '">') +
+            '<div class="field"><label for="st-address">주소</label><div class="with-btn">' +
+              '<input id="st-address" name="address" type="text" maxlength="120" autocomplete="off" value="' + esc(s.address) + '">' +
+              '<button type="button" class="btn sm soft" data-action="search-address" id="st-addressSearchBtn">주소 검색</button>' +
+            '</div></div>' +
             '<div class="grid2">' +
-              fieldHtml('st-bizOwner', '대표자명 (손님 화면 푸터)', '<input id="st-bizOwner" name="biz_owner" type="text" maxlength="40" autocomplete="off" placeholder="예: 홍길동" value="' + esc(s.biz_owner || '') + '">') +
-              fieldHtml('st-bizNumber', '사업자등록번호', '<input id="st-bizNumber" name="biz_number" type="text" maxlength="30" autocomplete="off" placeholder="예: 123-45-67890" value="' + esc(s.biz_number || '') + '">') +
+              fieldHtml('st-bizOwner', '대표자명 (손님 화면 푸터)', '<input id="st-bizOwner" name="biz_owner" type="text" maxlength="40" autocomplete="off" value="' + esc(s.biz_owner || '') + '">') +
+              fieldHtml('st-bizNumber', '사업자등록번호', '<input id="st-bizNumber" name="biz_number" type="text" maxlength="30" autocomplete="off" value="' + esc(s.biz_number || '') + '">') +
             '</div>' +
             fieldHtml('st-tagline', '한 줄 소개 (헤드라인)', '<input id="st-tagline" name="tagline" type="text" maxlength="100" autocomplete="off" placeholder="비우면 고른 업종의 기본 문구로 자동 생성" value="' + esc(s.tagline) + '">') +
             fieldHtml('st-desc', '소개 문구', '<textarea id="st-desc" name="description" maxlength="300" placeholder="비우면 고른 업종의 기본 문구로 자동 생성">' + esc(s.description) + '</textarea>') +
-            fieldHtml('st-hours', '운영시간', '<input id="st-hours" name="hours" type="text" maxlength="60" autocomplete="off" placeholder="예: 매일 10:00~21:00" value="' + esc(s.hours) + '">') +
-            fieldHtml('st-price', '가격·요금 안내', '<input id="st-price" name="price_note" type="text" maxlength="160" autocomplete="off" placeholder="예: 모든 가격 부가세 포함" value="' + esc(s.price_note) + '">') +
+            '<div class="field"><label for="st-hours">운영시간</label><div class="with-btn">' +
+              '<input id="st-hours" name="hours" type="text" maxlength="60" autocomplete="off" value="' + esc(s.hours) + '">' +
+              '<button type="button" class="btn sm soft" data-action="open-hours-picker" id="st-hoursPickBtn">운영시간 선택</button>' +
+            '</div></div>' +
+            fieldHtml('st-price', '가격·요금 안내', '<input id="st-price" name="price_note" type="text" maxlength="160" autocomplete="off" value="' + esc(s.price_note) + '">') +
             '<div class="half-row">' +
-              fieldHtml('st-ownerId', '사장님 아이디', '<input id="st-ownerId" name="owner_id" type="text" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="예: cheongdam1" value="' + esc(s.owner_id || (store && store.owner_id) || '') + '">') +
+              fieldHtml('st-ownerId', '사장님 아이디', '<input id="st-ownerId" name="owner_id" type="text" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(s.owner_id || (store && store.owner_id) || '') + '">') +
               fieldHtml('st-ownerPin', store ? '비밀번호 (비우면 유지)' : '비밀번호', pwWrap('st-ownerPin', '<input id="st-ownerPin" name="password" type="password" maxlength="20" autocomplete="off" placeholder="4~20자">')) +
             '</div>' +
             '<div class="field"><span class="field-label">구매·만료 관리</span>' +
@@ -3073,14 +3041,14 @@
                 fieldHtml('st-expires', '만료일', '<input id="st-expires" name="expires_at" type="date" value="' + esc(s.expires_at || '') + '">') +
               '</div>' +
               '<button type="button" class="btn sm soft block-btn" data-action="form-extend-expiry" id="st-extendBtn">+ 1년 연장</button>' +
-              fieldHtml('st-domain', '연결 주소(도메인)', '<input id="st-domain" name="custom_domain" type="text" maxlength="120" autocomplete="off" placeholder="예: station.kr" value="' + esc(s.custom_domain || '') + '">') +
+              fieldHtml('st-domain', '연결 주소(도메인)', '<input id="st-domain" name="custom_domain" type="text" maxlength="120" autocomplete="off" value="' + esc(s.custom_domain || '') + '">') +
             '</div>' +
             '<div class="field"><span class="field-label">판매·정산</span>' +
               '<div class="grid2">' +
                 fieldHtml('st-salePrice', '판매가 (원)', '<input id="st-salePrice" name="sale_price" type="number" inputmode="numeric" min="0" step="1000" value="' + (Number(s.sale_price) || 0) + '">') +
                 fieldHtml('st-domainCost', '도메인 비용 (원)', '<input id="st-domainCost" name="domain_cost" type="number" inputmode="numeric" min="0" step="1000" value="' + (Number(s.domain_cost) || 0) + '">') +
               '</div>' +
-              fieldHtml('st-billingMemo', '정산·영업 메모', '<textarea id="st-billingMemo" name="billing_memo" maxlength="300" placeholder="예: 계약금 입금 · 만료 1개월 전 연락">' + esc(s.billing_memo || '') + '</textarea>') +
+              fieldHtml('st-billingMemo', '정산·영업 메모', '<textarea id="st-billingMemo" name="billing_memo" maxlength="300">' + esc(s.billing_memo || '') + '</textarea>') +
             '</div>' +
             agencyField +
             '<div class="field"><span class="field-label">대표 사진 (선택 · 홈페이지 첫 화면 우선 적용)</span>' +
@@ -3119,6 +3087,139 @@
     var pickName = $('indPickName');
     if (hint) hint.textContent = tpl ? ('선택 · ' + tpl.category_name + ' > ' + tpl.name + ' — 이 업종의 색감·일러스트·기본 메뉴가 홈페이지에 적용됩니다.') : '';
     if (pickName) pickName.textContent = tpl ? tpl.name : '';
+  }
+
+  // ------------------------------------------------------------------ 2026-12-20: 가맹점 주소 검색(Daum 우편번호) · 운영시간 선택
+  var DAUM_POSTCODE_SRC = 'https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
+  function openAddressSearch(){
+    function run(){
+      if (!window.daum || !window.daum.Postcode) { toast('주소 검색을 불러오지 못했습니다. 직접 입력해 주세요.'); return; }
+      new window.daum.Postcode({
+        oncomplete: function(data){
+          var addr = (data.userSelectedType === 'R' ? data.roadAddress : data.jibunAddress) || data.roadAddress || data.jibunAddress || data.address || '';
+          if (!addr && data.roadAddress && data.buildingName) addr = data.roadAddress + ' (' + data.buildingName + ')';
+          var inp = $('st-address');
+          if (inp && addr) { inp.value = addr; inp.dispatchEvent(new Event('input', { bubbles: true })); }
+        }
+      }).open();
+    }
+    if (window.daum && window.daum.Postcode) { run(); return; }
+    var ex = document.getElementById('daumPostcodeScript');
+    if (ex) {
+      if (ex.getAttribute('data-loaded') === '1') { run(); return; }
+      ex.addEventListener('load', function(){ ex.setAttribute('data-loaded', '1'); run(); }, { once: true });
+      ex.addEventListener('error', function(){ toast('주소 검색을 불러오지 못했습니다. 직접 입력해 주세요.'); }, { once: true });
+      return;
+    }
+    var sc = document.createElement('script');
+    sc.id = 'daumPostcodeScript';
+    sc.src = DAUM_POSTCODE_SRC;
+    sc.async = true;
+    sc.onload = function(){ sc.setAttribute('data-loaded', '1'); run(); };
+    sc.onerror = function(){ toast('주소 검색을 불러오지 못했습니다. 직접 입력해 주세요.'); };
+    document.head.appendChild(sc);
+  }
+
+  var HOURS_DAYS = ['매일', '평일', '월~토', '월~금', '주말', '직접입력'];
+  function hoursPickText(h){
+    h = h || {};
+    var day = h.day === '직접입력' ? (String(h.custom || '').trim() || '매일') : (h.day || '매일');
+    if (h.always) return day + ' 24시간';
+    return day + ' ' + (h.open || '10:00') + ' ~ ' + (h.close || '21:00');
+  }
+  function hoursPickerHtml(){
+    var h = state.hoursPick || { day: '매일', custom: '', open: '10:00', close: '21:00', always: false };
+    var dayBtns = HOURS_DAYS.map(function(d){
+      var on = h.day === d;
+      return '<button type="button" class="kind-btn' + (on ? ' on' : '') + '" data-action="hours-day" data-day="' + esc(d) + '" role="tab" aria-selected="' + (on ? 'true' : 'false') + '">' + esc(d) + '</button>';
+    }).join('');
+    return '<div class="overlay hours-overlay">' +
+      '<div class="sheet hours-sheet" role="dialog" aria-modal="true" aria-label="운영시간 선택" id="hoursSheet">' +
+        '<div class="sheet-head"><h3>운영시간 선택</h3>' +
+          '<button type="button" class="icon-btn" data-action="close-hours" aria-label="닫기">' + ICO.close + '</button></div>' +
+        '<div class="sheet-body">' +
+          '<div class="field"><span class="field-label">요일</span><div class="seg kind-seg" role="tablist" aria-label="요일">' + dayBtns + '</div></div>' +
+          (h.day === '직접입력'
+            ? '<div class="field"><label for="hrsDayCustom">요일 직접입력</label><input id="hrsDayCustom" type="text" maxlength="20" autocomplete="off" placeholder="화~일" value="' + esc(h.custom || '') + '"></div>'
+            : '') +
+          '<div class="field"><span class="field-label">시간</span>' +
+            '<label class="chk-row"><input type="checkbox" id="hrsAlways"' + (h.always ? ' checked' : '') + '> 24시간</label>' +
+            '<div class="half-row" style="margin-top:4px">' +
+              '<div class="field" style="margin-top:0"><label for="hrsOpen">여는 시각</label><input id="hrsOpen" type="time" step="1800" value="' + esc(h.open || '10:00') + '"' + (h.always ? ' disabled' : '') + '></div>' +
+              '<div class="field" style="margin-top:0"><label for="hrsClose">닫는 시각</label><input id="hrsClose" type="time" step="1800" value="' + esc(h.close || '21:00') + '"' + (h.always ? ' disabled' : '') + '></div>' +
+            '</div>' +
+          '</div>' +
+          '<p class="split-hint" id="hrsPreview">→ ' + esc(hoursPickText(h)) + '</p>' +
+        '</div>' +
+        '<div class="sheet-foot">' +
+          '<button type="button" class="btn soft" data-action="close-hours">취소</button>' +
+          '<button type="button" class="btn primary" data-action="hours-apply" id="hrsApplyBtn">적용</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+  function renderHoursPicker(){
+    var root = $('hoursRoot');
+    if (!root) return;
+    root.innerHTML = hoursPickerHtml();
+    syncPageScrollLock();
+    var al = $('hrsAlways');
+    if (al) al.addEventListener('change', function(){
+      state.hoursPick.always = !!al.checked;
+      var op = $('hrsOpen'), cl = $('hrsClose');
+      if (op) op.disabled = !!al.checked;
+      if (cl) cl.disabled = !!al.checked;
+      var pv = $('hrsPreview'); if (pv) pv.textContent = '→ ' + hoursPickText(state.hoursPick);
+    });
+    ['hrsOpen', 'hrsClose'].forEach(function(id){
+      var el = $(id);
+      if (el) el.addEventListener('input', function(){
+        if (state.hoursPick) state.hoursPick[id === 'hrsOpen' ? 'open' : 'close'] = el.value || (id === 'hrsOpen' ? '10:00' : '21:00');
+        var pv = $('hrsPreview'); if (pv) pv.textContent = '→ ' + hoursPickText(state.hoursPick);
+      });
+    });
+    var cd = $('hrsDayCustom');
+    if (cd) cd.addEventListener('input', function(){
+      if (state.hoursPick) state.hoursPick.custom = cd.value;
+      var pv = $('hrsPreview'); if (pv) pv.textContent = '→ ' + hoursPickText(state.hoursPick);
+    });
+  }
+  function openHoursPicker(){
+    var cur = (($('st-hours') && $('st-hours').value) || '').trim();
+    var pick = { day: '매일', custom: '', open: '10:00', close: '21:00', always: false };
+    if (cur) {
+      var mAlways = /^(.*?)\s*24\s*시간/.exec(cur);
+      var mRange = /^(.*?)\s*(\d{1,2}:\d{2})\s*[~\-–]\s*(\d{1,2}:\d{2})/.exec(cur);
+      if (mAlways) {
+        pick.always = true;
+        var d0 = (mAlways[1] || '').trim() || '매일';
+        if (HOURS_DAYS.indexOf(d0) >= 0 && d0 !== '직접입력') pick.day = d0; else { pick.day = '직접입력'; pick.custom = d0; }
+      } else if (mRange) {
+        var d1 = (mRange[1] || '').trim() || '매일';
+        if (HOURS_DAYS.indexOf(d1) >= 0 && d1 !== '직접입력') pick.day = d1; else { pick.day = '직접입력'; pick.custom = d1; }
+        pick.open = mRange[2]; pick.close = mRange[3];
+      }
+    }
+    state.hoursPick = pick;
+    renderHoursPicker();
+  }
+  function closeHoursPicker(){
+    var root = $('hoursRoot');
+    if (root) root.innerHTML = '';
+    syncPageScrollLock();
+  }
+  function applyHoursPicker(){
+    var h = state.hoursPick || {};
+    var op = $('hrsOpen'), cl = $('hrsClose'), al = $('hrsAlways'), cd = $('hrsDayCustom');
+    if (al) h.always = !!al.checked;
+    if (op) h.open = op.value || h.open || '10:00';
+    if (cl) h.close = cl.value || h.close || '21:00';
+    if (cd) h.custom = cd.value;
+    var txt = hoursPickText(h);
+    var inp = $('st-hours');
+    if (inp) { inp.value = txt; inp.dispatchEvent(new Event('input', { bubbles: true })); }
+    closeHoursPicker();
+    toast('운영시간을 적용했습니다.');
   }
 
   function openMenuForm(idx){
@@ -3611,6 +3712,7 @@
       if (state.agencyId) setPartnerAuthed(state.agencyId, false);
       state.agencyId = null;
       state.partnerPreviewId = null;
+      if (state.modal) closeModal();
       saveSession();
       render();
       toast('파트너 화면에서 로그아웃했습니다.');
@@ -3698,12 +3800,30 @@
       if (a) openAgencyForm(a);
     } else if (action === 'toggle-agency') {
       toggleAgency(id);
+    } else if (action === 'open-partner-admin') {
+      openPartnerAdmin();
     } else if (action === 'preview-partner') {
       var pa = findAgency(id);
       if (pa) openPartnerPreview(pa);
     } else if (action === 'download-partner') {
       var da = findAgency(id);
       if (da) downloadPartner(da);
+    } else if (action === 'search-address') {
+      openAddressSearch();
+    } else if (action === 'open-hours-picker') {
+      openHoursPicker();
+    } else if (action === 'close-hours') {
+      closeHoursPicker();
+    } else if (action === 'hours-day') {
+      if (state.hoursPick){
+        if (state.hoursPick.day === '직접입력'){
+          var hcd = $('hrsDayCustom'); if (hcd) state.hoursPick.custom = hcd.value;
+        }
+        state.hoursPick.day = el.getAttribute('data-day') || '매일';
+      }
+      renderHoursPicker();
+    } else if (action === 'hours-apply') {
+      applyHoursPicker();
     } else if (action === 'pick-kind') {
       var kd = el.getAttribute('data-kind') === 'promo' ? 'promo' : 'order';
       var kh = $('st-kind');
@@ -3716,6 +3836,10 @@
       }
       var khint = $('kindHint');
       if (khint) khint.textContent = kd === 'promo' ? '홍보형 · 장바구니·결제·배송요청 없이 고급형 홍보 홈페이지만 보여 줍니다.' : '주문형 · 배달·예약·출장·라이더 배차까지 기존 주문 홈페이지.';
+      // 2026-12-20: 유형을 고르면 아래 내용도 바뀐다 — 주문형=업종 템플릿 30종 그리드 · 홍보형=단일 디자인 안내(그리드 숨김, 업종명은 유지)
+      var tf = $('st-tplField'), tn = $('st-tplPromoNote');
+      if (tf) tf.hidden = kd === 'promo';
+      if (tn) tn.hidden = kd !== 'promo';
     } else if (action === 'geo-locate-agency') {
       var gbtn = el;
       if (!navigator.geolocation) { toast('이 브라우저에서는 현재 위치를 찾을 수 없습니다.'); return; }
@@ -3808,10 +3932,6 @@
         if (eidx >= 0 && eidx < state.modal.regExtra.length) state.modal.regExtra.splice(eidx, 1);
         refreshAgencyRegionPicker();
       }
-    } else if (action === 'pick-agency-theme') {
-      if (state.modal && state.modal.type === 'agency') updateAgencyModalThemeDom(el.getAttribute('data-theme') || 'aurora');
-    } else if (action === 'cycle-agency-theme') {
-      if (state.modal && state.modal.type === 'agency') updateAgencyModalThemeDom(nextThemeId(state.modal.theme));
     } else if (action === 'form-remove-agency-cover') {
       if (state.modal && state.modal.type === 'agency') {
         openConfirm({ title: '대표 사진 삭제', message: '선택한 대표 사진을 삭제할까요?\n저장하면 선택한 배경 이미지가 적용됩니다.', confirmText: '사진 삭제', danger: true,
@@ -3832,30 +3952,6 @@
             var rm2 = $('ag-logoRemove'); if (rm2) rm2.hidden = true;
           } });
       }
-    } else if (action === 'cycle-store-theme') {
-      if (state.modal && state.modal.type === 'store') {
-        var snid = nextThemeId(state.modal.theme || 'aurora');
-        state.modal.theme = snid;
-        var snm = $('stThemeName');
-        if (snm) snm.textContent = '배경: ' + themeInfo(snid).label;
-        var spv = $('stThemePreview');
-        if (spv) spv.innerHTML = themePreviewHtml(snid);
-      }
-    } else if (action === 'cycle-partner-theme') {
-      var agc = currentAgency();
-      if (agc){
-        var nid = nextThemeId(agc.theme || 'aurora');
-        patchAgencyDecor(agc.id, { theme: nid }, '배경을 “' + themeInfo(nid).label + '”으로 바꿨습니다. 배경과 모션이 함께 바뀝니다.');
-        updatePartnerThemeLabel(nid);
-      }
-    } else if (action === 'remove-partner-cover') {
-      var agrc = currentAgency();
-      if (agrc) openConfirm({ title: '대표 사진 삭제', message: '내 홈페이지 대표 사진을 삭제할까요?\n삭제하면 선택한 배경 이미지가 적용됩니다.', confirmText: '사진 삭제', danger: true,
-        onConfirm: function(){ patchAgencyDecor(agrc.id, { cover_image: '' }, '대표 사진을 삭제했습니다. 배경 이미지가 적용됩니다.'); } });
-    } else if (action === 'remove-partner-logo') {
-      var agrl = currentAgency();
-      if (agrl) openConfirm({ title: '로고 삭제', message: '내 홈페이지 로고 이미지를 삭제할까요?\n삭제하면 파트너 이름만 표시됩니다.', confirmText: '로고 삭제', danger: true,
-        onConfirm: function(){ patchAgencyDecor(agrl.id, { logo_image: '' }, '로고 이미지를 삭제했습니다.'); } });
     } else if (action === 'form-extend-expiry') {
       var pEl = $('st-purchased'), eEl = $('st-expires');
       var baseExp = (eEl && eEl.value) || (pEl && pEl.value) || todayIso();
@@ -4088,7 +4184,7 @@
           custom_domain: String(fd.get('custom_domain') || '').trim(),
           cover_image: (state.modal && state.modal.cover) || '',
           logo_image: (state.modal && state.modal.logo) || '',
-          theme: (state.modal && state.modal.theme) || 'aurora'
+          theme: 'aurora'
         };
         if (agPw) payloadA.password = agPw;
         var btnA = form.querySelector('#submitBtn');
@@ -4145,7 +4241,7 @@
           description: String(fd.get('description') || '').trim(),
           hours: String(fd.get('hours') || '').trim(),
           price_note: String(fd.get('price_note') || '').trim(),
-          theme: (state.modal && state.modal.theme) || 'aurora',
+          theme: 'aurora',
           cover_image: state.modal && state.modal.cover !== undefined ? state.modal.cover : ''
         };
         if (stPw) payloadS.owner_pin = stPw;
@@ -4211,7 +4307,8 @@
 
   document.addEventListener('keydown', function(e){
     if (e.key === 'Escape') {
-      if ($('confirmRoot') && $('confirmRoot').innerHTML) { closeConfirm(); }
+      if ($('hoursRoot') && $('hoursRoot').innerHTML) { closeHoursPicker(); }
+      else if ($('confirmRoot') && $('confirmRoot').innerHTML) { closeConfirm(); }
       else if ($('modalRoot').innerHTML) closeModal();
       return;
     }
@@ -4256,6 +4353,25 @@
     } catch (e) {}
     return out;
   }
+
+  // 2026-12-20: 폰 키보드가 올라오면 visualViewport 높이를 --vvh 로 반영한다(키보드가 없는 상태에선 화면 높이 그대로).
+  (function(){
+    var root = document.documentElement;
+    function syncVvh(){
+      var vv = window.visualViewport;
+      var h = (vv && vv.height) ? vv.height : (window.innerHeight || 0);
+      if (h > 0) root.style.setProperty('--vvh', Math.round(h) + 'px');
+    }
+    if (window.visualViewport){
+      window.visualViewport.addEventListener('resize', syncVvh);
+      window.visualViewport.addEventListener('scroll', syncVvh);
+    }
+    window.addEventListener('resize', syncVvh);
+    window.addEventListener('orientationchange', function(){ setTimeout(syncVvh, 120); });
+    document.addEventListener('focusin', function(){ setTimeout(syncVvh, 60); setTimeout(syncVvh, 280); });
+    document.addEventListener('focusout', function(){ setTimeout(syncVvh, 60); setTimeout(syncVvh, 280); });
+    syncVvh();
+  })();
 
   function boot(){
     try {
