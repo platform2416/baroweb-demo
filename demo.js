@@ -720,7 +720,7 @@
       };
       DB.agencies.push(ag); saveDb();
       var pub = agencyPublic(ag, 0, 0);
-      pub.page = { title: ag.name + ' | 파트너 영업 홈페이지', status: 'active', bytes: 18000, filename: ag.name + '-영업홈페이지.html' };
+      pub.page = { title: ag.name + ' | 실전 마케팅 스튜디오', status: 'active', bytes: 122000, filename: ag.name + '-영업홈페이지.html' };
       return ok({ ok: true, agency: pub, partner: pub, page: pub.page,
                   credentials: { login_id: loginId, password: agPass } }, 201);
     }
@@ -857,7 +857,7 @@
                     paused_by: 'partner', filename: filename });
       }
       var htmlA = partnerPage(agv);
-      return ok({ ok: true, html: htmlA, status: 'active', title: agv.name + ' | 파트너 영업 홈페이지',
+      return ok({ ok: true, html: htmlA, status: 'active', title: agv.name + ' | 실전 마케팅 스튜디오',
                    kind: 'partner', template: 'partner', paused_by: '', filename: filename, theme: normalizePromoTheme(agv.theme) });
     }
 
@@ -2212,9 +2212,1314 @@
   }
 
 
+
+  /* ============================================================
+     파트너 홈페이지 v3 — 나는단골이다 v3 단독 페이지와 같은 내용 (2026-12-20)
+       값은 동적: 상호(name)·전화(tel/sms)·QR(현재 페이지 주소)·테마 5종·비밀글 저장키·로고(선택)
+       가게 홍보형(promoPageA)은 기존 그대로 둔다.
+     ============================================================ */
+  var PROMO_V3_CASES = [
+    { img: 'work1.jpg', badge: '인기', badgeCls: 'best', tag: '원페이지 · QR명함',
+      title: '프리미엄 모바일 원페이지 & 디지털 명함',
+      desc: '첫 화면 3초 안에 브랜드를 각인시키는 모바일 원페이지와 QR 디지털 명함.',
+      aria: '프리미엄 모바일 원페이지 & 디지털 명함 케이스 스터디 보기',
+      alt: '프리미엄 모바일 원페이지와 디지털 명함 목업',
+      lead: '브랜드의 첫인상을 3초 안에 각인시키는 모바일 원페이지와, 스캔 한 번으로 연결되는 QR 디지털 명함 프로젝트.',
+      points: ['3초의 첫인상 — 핵심 메시지와 대표 비주얼을 첫 화면에 집중시킨 히어로 설계',
+               'QR 하나로 끝나는 동선 — 스캔 즉시 전화·문자·채널 이동으로 자연스럽게 연결',
+               '손끝에 닿는 문의 버튼 — 엄지 영역에 고정된 전화·상담 버튼으로 이탈 최소화',
+               '기다림 없는 로딩 — 이미지 최적화로 모바일에서도 즉시 열리는 퍼포먼스'] },
+    { img: 'work2.jpg', badge: '프리미엄', badgeCls: 'premium', tag: '블로그',
+      title: '네이버 브랜드 블로그 & 검색 점유',
+      desc: '검색창에 브랜드 이름이 먼저 보이도록 설계하는 매거진형 블로그.',
+      aria: '네이버 브랜드 블로그 & 검색 점유 케이스 스터디 보기',
+      alt: '네이버 브랜드 블로그와 검색 점유 목업',
+      lead: '검색창에 브랜드 이름이 먼저 보이도록, 매거진처럼 읽히는 네이버 브랜드 블로그 프로젝트.',
+      points: ['키워드 설계 — 지역·업종 핵심 키워드를 선점하는 검색 전략',
+               '매거진 같은 읽힘 — 사진 톤과 여백을 통일한 에디토리얼 레이아웃',
+               '상위 노출 구조 — 제목·소제목·정보 구조를 정리한 검색 최적화',
+               '상담으로 이어지는 글 — 글 끝마다 자연스럽게 이어지는 문의 전환 설계'] },
+    { img: 'work3.jpg', badge: '인기', badgeCls: 'best', tag: '숏폼',
+      title: '시네마틱 숏폼 · 틱톡·쇼츠 프로덕션',
+      desc: '스크롤을 멈추게 하는 첫 1초, 브랜드 무드가 살아 있는 세로형 영상.',
+      aria: '시네마틱 숏폼 틱톡 쇼츠 프로덕션 케이스 스터디 보기',
+      alt: '시네마틱 숏폼 프로덕션 스튜디오 목업',
+      lead: '스크롤을 멈추게 하는 첫 1초, 브랜드 무드가 살아 있는 세로형 숏폼 프로덕션.',
+      points: ['첫 1초의 훅 — 시선을 붙잡는 오프닝과 감각적인 자막 타이포',
+               '브랜드 무드 연출 — 컬러와 조명으로 완성하는 시네마틱 톤',
+               '플랫폼별 최적화 — 틱톡·쇼츠에 맞춘 세로 포맷과 길이 설계',
+               '시리즈 기획 — 조회수를 단골과 문의로 잇는 연속 콘텐츠 구성'] },
+    { img: 'work4.jpg', badge: '프리미엄', badgeCls: 'premium', tag: '카드뉴스',
+      title: '하이엔드 카드뉴스 · 브랜드 비주얼',
+      desc: '저장하고 싶어지는 블랙&골드·프리즘 카드뉴스와 브랜드 아이덴티티.',
+      aria: '하이엔드 카드뉴스 브랜드 비주얼 케이스 스터디 보기',
+      alt: '하이엔드 카드뉴스와 브랜드 비주얼 목업',
+      lead: '저장하고 싶어지는 블랙&골드·프리즘 비주얼로 브랜드의 격을 올린 카드뉴스 프로젝트.',
+      points: ['블랙&골드 시스템 — 브랜드를 격상시키는 컬러·서체·질감 정리',
+               '한 장에 한 메시지 — 정보 과잉을 걷어낸 명료한 레이아웃',
+               '아이덴티티 통일 — 로고·컬러·톤을 하나로 묶는 브랜드 가이드',
+               '공유를 부르는 시리즈 — 저장하고 전달하고 싶은 카드뉴스 구성'] }
+  ];
+  var PROMO_V3_HOLO_SOFT = {
+    neon: 'linear-gradient(120deg,rgba(94,234,212,.6),rgba(45,212,191,.32) 30%,rgba(34,211,238,.4) 58%,rgba(163,230,53,.4) 82%,rgba(94,234,212,.6))',
+    ruby: 'linear-gradient(120deg,rgba(255,157,180,.6),rgba(255,92,138,.34) 30%,rgba(255,179,124,.4) 58%,rgba(255,143,177,.45) 82%,rgba(255,157,180,.6))',
+    cobalt: 'linear-gradient(120deg,rgba(138,180,255,.6),rgba(96,165,250,.34) 30%,rgba(129,140,248,.42) 58%,rgba(56,189,248,.45) 82%,rgba(138,180,255,.6))',
+    silver: 'linear-gradient(120deg,rgba(230,223,210,.55),rgba(255,255,255,.3) 30%,rgba(160,160,170,.38) 58%,rgba(243,233,210,.45) 82%,rgba(230,223,210,.55))'
+  };
+  function promoV3HexRgb(v) {
+    var h = str(v).replace('#', '');
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+    if (isNaN(r) || isNaN(g) || isNaN(b)) return '243,239,230';
+    return r + ',' + g + ',' + b;
+  }
+  function promoV3ThemeCss(id) {
+    var t = promoTheme(id);
+    var tk;
+    if (t.id === 'aurora') {
+      tk = {
+        bg: '#06060A', bg2: '#0A0A11', bg_rgb: '6,6,10', panel: '#0D0D15', ink: '#F3EFE6',
+        ink_rgb: '243,239,230', ink_dim: 'rgba(243,239,230,.64)', ink_faint: 'rgba(243,239,230,.4)',
+        mu: '#a9a294', faint: '#6f6a60', head: '#F3EFE6', tag_ink: '#F0E2C4', hair: 'rgba(255,255,255,.08)',
+        gold: '#F2CE86', gold_deep: '#C9974A', glow_rgb: '255,214,128',
+        holo: 'linear-gradient(100deg,#FFE0A3 0%,#FFB08C 16%,#EB9BE2 34%,#9AAEFF 52%,#86E9E2 70%,#FFE3A8 88%,#FFE0A3 100%)',
+        holo_soft: 'linear-gradient(120deg,rgba(255,214,128,.6),rgba(240,150,225,.32) 30%,rgba(140,168,255,.4) 58%,rgba(120,232,226,.48) 82%,rgba(255,214,128,.6))',
+        logo_grad: 'linear-gradient(100deg,#FFF3D6,#F2CE86 42%,#E3A857 72%,#FFE9BC)',
+        gold_text: 'linear-gradient(100deg,#FFF0CC 0%,#F2CE86 38%,#E4AE60 66%,#FFE6B5 100%)',
+        name_grad: 'linear-gradient(100deg,#FFF3D6 0%,#F2CE86 34%,#F7B8D8 62%,#B9C4FF 82%,#9FE9E3 100%)',
+        contact_grad: 'linear-gradient(100deg,#FFF3D6 0%,#F2CE86 26%,#FFB09E 46%,#EB9BE2 62%,#9AAEFF 78%,#86E9E2 92%,#FFE0A3 100%)',
+        btn_a: '#FFE7B2', btn_b: '#E3A857', btn_ink: '#150E04', btn_glow: 'rgba(255,196,110,.65)',
+        btn_grad: 'linear-gradient(100deg,#FFE7B2,#F1C271 44%,#E3A857 74%,#FFDDA0)',
+        ghost_ink: '#F3EFE6', ghost_bd: 'rgba(255,255,255,.2)',
+        a1: t.a1, a2: t.a2, a3: t.a3, a4: t.a4,
+        a5: 'radial-gradient(ellipse at center,rgba(216,224,255,.52) 0%,rgba(255,176,208,.34) 46%,transparent 72%)',
+        vignette: t.vignette,
+        biz_grad: 'linear-gradient(120deg,#FFE0A3,#FF9E8A 22%,#EB9BE2 42%,#9AAEFF 62%,#86E9E2 82%,#FFE0A3)',
+        card1: '#15151F', card2: '#07070D', card3: '#0C0C16', sheet1: '#11111B', sheet2: '#0A0A11'
+      };
+    } else {
+      tk = {
+        bg: t.bg, bg2: t.card2, bg_rgb: t.bg_rgb, panel: t.panel, ink: t.ink,
+        ink_rgb: promoV3HexRgb(t.ink), ink_dim: t.mu, ink_faint: t.faint,
+        mu: t.mu, faint: t.faint, head: t.head, tag_ink: t.tag_ink, hair: t.hair,
+        gold: t.gold, gold_deep: t.btn_b, glow_rgb: t.glow_rgb,
+        holo: t.holo, holo_soft: PROMO_V3_HOLO_SOFT[t.id] || t.holo,
+        logo_grad: t.logo_grad, gold_text: t.logo_grad, name_grad: t.logo_grad, contact_grad: t.holo,
+        btn_a: t.btn_a, btn_b: t.btn_b, btn_ink: t.btn_ink, btn_glow: t.btn_glow,
+        btn_grad: 'linear-gradient(100deg,' + t.btn_a + ',' + t.btn_b + ' 44%,' + t.btn_b + ' 74%,' + t.btn_a + ')',
+        ghost_ink: t.ghost_ink, ghost_bd: t.ghost_bd,
+        a1: t.a1, a2: t.a2, a3: t.a3, a4: t.a4,
+        a5: 'radial-gradient(ellipse at center,rgba(' + t.glow_rgb + ',.5) 0%,rgba(' + t.glow_rgb + ',.28) 46%,transparent 72%)',
+        vignette: t.vignette, biz_grad: t.biz_grad,
+        card1: t.card1, card2: t.card2, card3: t.card3, sheet1: t.sheet1, sheet2: t.sheet2
+      };
+    }
+    var order = ['bg', 'bg2', 'bg_rgb', 'panel', 'ink', 'ink_rgb', 'ink_dim', 'ink_faint', 'mu', 'faint', 'head', 'tag_ink',
+      'hair', 'gold', 'gold_deep', 'glow_rgb', 'holo', 'holo_soft', 'logo_grad', 'gold_text', 'name_grad', 'contact_grad',
+      'btn_a', 'btn_b', 'btn_ink', 'btn_glow', 'btn_grad', 'ghost_ink', 'ghost_bd',
+      'a1', 'a2', 'a3', 'a4', 'a5', 'vignette', 'biz_grad', 'card1', 'card2', 'card3', 'sheet1', 'sheet2'];
+    var parts = [];
+    for (var i = 0; i < order.length; i++) parts.push('--' + order[i].replace(/_/g, '-') + ':' + tk[order[i]]);
+    return ':root{' + parts.join(';') + ';--serif:"Cormorant Garamond","Noto Serif KR",Georgia,"Times New Roman",serif;' +
+      '--sans:"Manrope","Noto Sans KR",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Pretendard",sans-serif;' +
+      '--ease:cubic-bezier(.2,.7,.2,1)}';
+  }
+  var PROMO_V3_CSS = `
+/* ================= BASE ================= */
+%%THEME_CSS%%
+*,*::before,*::after{box-sizing:border-box}
+html,body{
+  width:100%;max-width:100%;margin:0;padding:0;
+  overflow-x:hidden;overflow-x:clip;
+  touch-action:pan-y;-ms-touch-action:pan-y;
+  -webkit-text-size-adjust:100%;text-size-adjust:100%;
+  overscroll-behavior-x:none;
+}
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg);color:var(--ink);
+  font-family:var(--sans);font-weight:400;font-size:15px;line-height:1.65;
+  letter-spacing:-.01em;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+}
+body.modal-open{overflow:hidden}
+img{max-width:100%}
+a{color:inherit}
+button{font-family:inherit}
+a,button,.btn,[role="button"]{touch-action:manipulation}
+/* 제목·큰 글자는 좌우로 넘치지 않게 */
+h1,h2,h3,.hero-title,.sec-title,.contact-title,.contact-kr,.bc-name,.bc-phone,.bc-foot{word-break:keep-all;overflow-wrap:break-word;max-width:100%}
+::selection{background:rgba(var(--glow-rgb),.3);color:#fff}
+.serif{font-family:var(--serif);font-weight:600;letter-spacing:-.01em}
+.holo-text{background:var(--holo);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:holoShift 9s linear infinite}
+.gold-text{background:var(--gold-text);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.selectable{user-select:text;-webkit-user-select:text}
+@keyframes holoShift{to{background-position:200% 0}}
+@keyframes riseIn{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+
+/* ================= NAV ================= */
+.nav{
+  position:fixed;top:0;left:0;right:0;z-index:70;
+  background:rgba(var(--bg-rgb),.42);
+  -webkit-backdrop-filter:blur(20px) saturate(160%);backdrop-filter:blur(20px) saturate(160%);
+  border-bottom:1px solid rgba(255,255,255,.07);
+  transition:background .45s var(--ease),border-color .45s var(--ease);
+}
+.nav.scrolled{background:rgba(var(--bg-rgb),.76);border-bottom-color:rgba(255,255,255,.1)}
+.nav-inner{max-width:1280px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px}
+.brand{display:flex;align-items:center;text-decoration:none;flex-shrink:0}
+.brand-name{font-size:16px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;
+  background:var(--logo-grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand img{width:30px;height:30px;border-radius:9px;object-fit:contain;background:#fff;flex:none}
+.nav-links{display:flex;align-items:center;gap:2px;padding:3px;border:1px solid rgba(255,255,255,.13);border-radius:999px;background:rgba(255,255,255,.025)}
+.nav-links a{display:flex;align-items:center;justify-content:center;min-width:42px;padding:7px 8px;border-radius:999px;text-decoration:none;line-height:1.1;transition:background .3s var(--ease),color .3s}
+.nav-links .nl{font-size:12px;font-weight:700;letter-spacing:.02em;color:var(--ink);white-space:nowrap}
+.nav-links a:hover,.nav-links a:focus-visible{background:rgba(var(--glow-rgb),.14);outline:none}
+.nav-links a:hover .nl{color:var(--gold)}
+@media (min-width:760px){
+  .nav-inner{padding:14px 36px}
+  .brand-name{font-size:20px}
+  .nav-links{gap:4px;padding:4px}
+  .nav-links a{padding:8px 20px;min-width:0}
+  .nav-links .nl{font-size:14px;letter-spacing:.04em}
+}
+
+/* ================= HERO ================= */
+.hero{position:relative;width:100%;max-width:100%;min-height:100vh;min-height:100svh;overflow:hidden;overflow-x:hidden;overflow-x:clip;display:flex;isolation:isolate;padding:0 20px}
+@media (min-width:760px){.hero{padding:0 36px}}
+.hero-fx{position:absolute;inset:0;width:100%;max-width:100%;z-index:-1;overflow:hidden;overflow-x:hidden;overflow-x:clip;pointer-events:none;background:var(--bg)}
+.aurora{position:absolute;inset:-18%;filter:blur(26px) saturate(180%)}
+.aurora i{position:absolute;display:block;border-radius:50%;mix-blend-mode:screen;will-change:transform,opacity}
+.a1{width:680px;height:560px;left:-190px;top:-230px;background:var(--a1);animation:a1 7s ease-in-out infinite alternate}
+.a2{width:700px;height:540px;right:-200px;top:-170px;background:var(--a2);animation:a2 8.5s ease-in-out infinite alternate}
+.a3{width:580px;height:700px;left:0;bottom:-200px;background:var(--a3);animation:a3 9s ease-in-out infinite alternate}
+.a4{width:520px;height:420px;right:-60px;bottom:-50px;background:var(--a4);animation:a4 6.5s ease-in-out infinite alternate}
+.a5{width:540px;height:420px;left:22%;top:16%;background:var(--a5);animation:a5 7.5s ease-in-out infinite alternate}
+@media (min-width:760px){
+  .aurora{filter:blur(40px) saturate(175%)}
+  .a1{width:1100px;height:900px;left:-280px;top:-420px}
+  .a2{width:1050px;height:820px;right:-260px;top:-320px}
+  .a3{width:920px;height:1100px;left:6%;bottom:-420px}
+  .a4{width:760px;height:620px;right:-40px;bottom:-160px}
+  .a5{width:760px;height:600px;left:26%;top:12%}
+}
+@keyframes a1{0%{transform:translate3d(-5vw,-4vh,0) rotate(-6deg) scale(.94);opacity:.82}100%{transform:translate3d(15vw,13vh,0) rotate(34deg) scale(1.42);opacity:1}}
+@keyframes a2{0%{transform:translate3d(5vw,3vh,0) rotate(4deg) scale(1.36);opacity:.82}100%{transform:translate3d(-15vw,15vh,0) rotate(-38deg) scale(.94);opacity:1}}
+@keyframes a3{0%{transform:translate3d(-7vw,4vh,0) rotate(-4deg) scale(.96);opacity:.82}100%{transform:translate3d(14vw,-15vh,0) rotate(36deg) scale(1.4);opacity:1}}
+@keyframes a4{0%{transform:translate3d(5vw,4vh,0) rotate(4deg) scale(.92);opacity:.82}100%{transform:translate3d(-15vw,-13vh,0) rotate(-42deg) scale(1.4);opacity:1}}
+@keyframes a5{0%{transform:translate3d(-9vw,6vh,0) rotate(-10deg) scale(.86);opacity:.68}100%{transform:translate3d(13vw,-10vh,0) rotate(46deg) scale(1.5);opacity:1}}
+.hero-grid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,1fr)}
+.hero-grid span{border-left:1px solid rgba(255,255,255,.06)}
+.hero-grid span:last-child{border-right:1px solid rgba(255,255,255,.06)}
+.hero-vignette{position:absolute;inset:0;background:var(--vignette)}
+.hero-grain{position:absolute;inset:0;opacity:.07;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+#fx{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+.hero-inner{position:relative;z-index:2;width:100%;max-width:1280px;margin:0 auto;display:flex;flex-direction:column;justify-content:space-between;flex:1;padding:92px 0 18px}
+@media (min-width:760px){.hero-inner{padding:128px 0 26px}}
+.hero-tag{display:flex;align-items:center;gap:10px;margin:0;font-size:10.5px;font-weight:700;letter-spacing:.16em;color:rgba(var(--ink-rgb),.9);text-shadow:0 2px 16px rgba(var(--bg-rgb),.45);animation:riseIn 1s var(--ease) .1s both}
+@media (min-width:760px){.hero-tag{font-size:13px;letter-spacing:.22em}}
+.hero-tag .pulse{width:6px;height:6px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 0 rgba(var(--glow-rgb),.7);animation:pulse 2.4s ease-out infinite;flex-shrink:0}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(var(--glow-rgb),.65)}70%{box-shadow:0 0 0 10px rgba(var(--glow-rgb),0)}100%{box-shadow:0 0 0 0 rgba(var(--glow-rgb),0)}}
+
+.hero-mid{padding:8px 0}
+.hero-title{margin:0;font-family:var(--sans);font-weight:900;line-height:1.08;letter-spacing:-.05em;text-transform:none;text-shadow:0 6px 40px rgba(0,0,0,.35)}
+.ht-line{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:.16em;row-gap:0}
+.ht-word{font-size:clamp(36px,11.2vw,96px);line-height:1.12;display:inline-block;letter-spacing:-.05em;animation:riseIn 1.1s var(--ease) both;padding-bottom:.06em}
+@media (min-width:760px){.ht-word{font-size:clamp(64px,8.6vw,104px)}}
+.ht-word.gold-text,.ht-word.holo-text{padding-right:.08em}
+.l1 .ht-word:nth-child(1){animation-delay:.22s}
+.l1 .ht-word:nth-child(2){animation-delay:.34s}
+.l2 .ht-word:nth-child(1){animation-delay:.46s}
+.l2 .ht-word:nth-child(2){animation-delay:.58s}
+.hero-note{margin:20px 0 0;max-width:430px;font-size:13px;line-height:1.75;color:rgba(var(--ink-rgb),.88);font-weight:400;letter-spacing:.01em;text-shadow:0 2px 18px rgba(var(--bg-rgb),.6);animation:riseIn 1.1s var(--ease) .72s both}
+@media (min-width:760px){.hero-note{font-size:15px;margin-top:26px}}
+
+.hero-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid rgba(255,255,255,.12);padding:14px 0 4px;animation:riseIn 1.1s var(--ease) .85s both}
+.hb-left{font-size:10px;letter-spacing:.02em;color:rgba(var(--ink-rgb),.82);white-space:nowrap;font-weight:600;text-shadow:0 1px 12px rgba(var(--bg-rgb),.6);min-width:0;overflow:hidden;text-overflow:ellipsis}
+.hb-right{flex-shrink:0}
+.hb-tel{font-size:11px;font-weight:800;letter-spacing:.04em;color:var(--gold);text-decoration:none;white-space:nowrap;text-shadow:0 1px 12px rgba(var(--bg-rgb),.6)}
+@media (min-width:760px){
+  .hb-left{font-size:13px;letter-spacing:.03em}
+  .hb-tel{font-size:14px}
+}
+
+/* ================= MARQUEE ================= */
+.marquee{position:relative;width:100%;max-width:100%;overflow:hidden;overflow-x:hidden;overflow-x:clip;border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);background:linear-gradient(90deg,var(--bg),var(--panel) 50%,var(--bg));padding:20px 0;z-index:3}
+@media (min-width:760px){.marquee{padding:30px 0}}
+.marquee::before,.marquee::after{content:"";position:absolute;top:0;bottom:0;width:60px;z-index:2;pointer-events:none}
+.marquee::before{left:0;background:linear-gradient(to right,var(--bg),transparent)}
+.marquee::after{right:0;background:linear-gradient(to left,var(--bg),transparent)}
+.marquee-track{display:flex;width:max-content;animation:marquee 34s linear infinite;will-change:transform}
+.marquee-group{display:flex;align-items:center;flex-shrink:0}
+.marquee .item{font-family:var(--sans);font-weight:900;font-size:clamp(26px,6.6vw,64px);line-height:1.15;white-space:nowrap;padding:0 .3em;letter-spacing:-.045em}
+.marquee .item.kr{font-family:var(--sans);font-weight:900;letter-spacing:-.05em}
+.marquee .fill{background:var(--holo);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:holoShift 8s linear infinite}
+.marquee .outline{color:transparent;-webkit-text-stroke:1px rgba(var(--ink-rgb),.34)}
+.marquee .prism{width:11px;height:11px;flex-shrink:0;transform:rotate(45deg);background:var(--holo);background-size:200% 100%;border-radius:2px;box-shadow:0 0 14px rgba(var(--glow-rgb),.5)}
+@keyframes marquee{to{transform:translateX(-50%)}}
+
+/* ================= SECTION ================= */
+.section{position:relative;width:100%;max-width:100%;overflow-x:hidden;overflow-x:clip;padding:clamp(72px,11vw,140px) 20px}
+@media (min-width:760px){.section{padding:clamp(90px,10vw,150px) 36px}}
+.wrap{width:100%;max-width:min(1240px,100%);margin:0 auto;position:relative;z-index:1}
+.sec-head{margin-bottom:clamp(30px,5vw,56px)}
+.sec-eyebrow{display:flex;align-items:center;gap:12px;font-size:9.5px;font-weight:800;letter-spacing:.3em;color:var(--gold);text-transform:uppercase}
+.sec-eyebrow .num{font-family:var(--serif);font-style:italic;font-weight:600;font-size:15px;letter-spacing:0}
+.sec-eyebrow .line{width:34px;height:1px;background:linear-gradient(to right,var(--gold),transparent)}
+.sec-title{margin:16px 0 0;font-family:var(--sans);font-weight:900;font-size:clamp(30px,5.6vw,60px);line-height:1.12;letter-spacing:-.045em}
+.sec-title em{font-family:var(--sans);font-style:normal;font-weight:900;letter-spacing:-.04em;background:var(--holo);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:holoShift 9s linear infinite;padding-right:.05em}
+.sec-sub{margin:14px 0 0;font-size:13.5px;color:var(--ink-dim);font-weight:300;letter-spacing:.01em}
+@media (min-width:760px){.sec-sub{font-size:15.5px}}
+.center{text-align:center;justify-content:center}
+
+.js .reveal{opacity:0;transform:translateY(26px);transition:opacity .95s var(--ease),transform .95s var(--ease)}
+.js .reveal.in{opacity:1;transform:none}
+
+/* ================= WORK ================= */
+#work{background:linear-gradient(to bottom,var(--bg),var(--bg2) 40%,var(--bg))}
+.work-grid{display:grid;grid-template-columns:1fr;gap:18px}
+@media (min-width:860px){.work-grid{grid-template-columns:1fr 1fr;gap:28px 26px}}
+@media (min-width:860px){.work-card:nth-child(even){transform-origin:center}}
+.work-card{
+  position:relative;border-radius:22px;overflow:hidden;cursor:pointer;outline:none;
+  border:1px solid transparent;
+  background:linear-gradient(180deg,var(--card1),var(--card2)) padding-box,var(--holo-soft) border-box;
+  transition:transform .55s var(--ease),box-shadow .55s var(--ease);
+  box-shadow:0 20px 50px -30px rgba(0,0,0,.9);
+}
+@media (min-width:860px){.work-card:nth-child(even){margin-top:46px}}
+.work-card::after{content:"";position:absolute;inset:0;border-radius:22px;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.03);z-index:3}
+.work-card:hover,.work-card:focus-visible{transform:translateY(-7px);box-shadow:0 34px 80px -30px rgba(255,190,110,.42),0 0 50px -18px rgba(150,160,255,.3)}
+@media (min-width:860px){.work-card:nth-child(even):hover,.work-card:nth-child(even):focus-visible{transform:translateY(-7px)}}
+.wc-media{position:relative;aspect-ratio:16/10;overflow:hidden;background:var(--card2)}
+.wc-media img{width:100%;height:100%;object-fit:cover;display:block;transition:transform 1.1s var(--ease),filter .6s;filter:saturate(1.04) contrast(1.03)}
+.work-card:hover .wc-media img,.work-card:focus-visible .wc-media img{transform:scale(1.06)}
+.wc-media::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(var(--bg-rgb),.72) 0%,transparent 42%)}
+.wc-badge{position:absolute;top:13px;left:13px;z-index:2;font-family:var(--sans);font-size:10.5px;font-weight:800;letter-spacing:.06em;padding:6px 12px;border-radius:999px;line-height:1}
+.wc-badge.best{color:var(--btn-ink);background:var(--btn-grad);box-shadow:0 8px 24px -8px var(--btn-glow)}
+.wc-badge.premium{color:var(--ink);background:rgba(8,8,13,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.28);box-shadow:0 8px 24px -10px rgba(140,160,255,.5)}
+.wc-tag{position:absolute;top:13px;right:13px;z-index:2;font-family:var(--sans);font-size:10px;font-weight:700;letter-spacing:.03em;padding:6px 11px;border-radius:999px;line-height:1;color:rgba(var(--ink-rgb),.9);border:1px solid rgba(255,255,255,.22);background:rgba(var(--bg-rgb),.5);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.wc-tag.static{position:static}
+.wc-body{padding:17px 17px 19px}
+@media (min-width:760px){.wc-body{padding:22px 24px 24px}}
+.wc-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.wc-head h3{margin:0;font-size:clamp(17px,3.4vw,22px);font-weight:800;letter-spacing:-.035em;line-height:1.38}
+.wc-arrow{flex-shrink:0;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:1px solid rgba(255,255,255,.16);color:var(--gold);font-size:13px;transition:transform .4s var(--ease),background .4s,border-color .4s}
+.work-card:hover .wc-arrow{background:rgba(var(--glow-rgb),.14);border-color:rgba(var(--glow-rgb),.55);transform:rotate(45deg)}
+.wc-body p{margin:8px 0 0;font-size:12.5px;line-height:1.7;color:var(--ink-dim);font-weight:300}
+.wc-more{display:inline-flex;align-items:center;gap:7px;margin-top:15px;font-size:11.5px;font-weight:800;letter-spacing:.08em;color:var(--gold)}
+.wc-more i{font-style:normal;display:inline-block;transition:transform .4s var(--ease)}
+.work-card:hover .wc-more i{transform:translateX(4px)}
+
+/* ================= ABOUT ================= */
+#about{overflow:hidden;background:linear-gradient(to bottom,var(--bg),var(--bg2) 50%,var(--bg));border-top:1px solid rgba(255,255,255,.04)}
+#about::before{content:"";position:absolute;left:50%;top:30%;width:100%;height:70%;transform:translate(-50%,-50%);background:radial-gradient(ellipse at center,rgba(var(--glow-rgb),.11),transparent 66%);pointer-events:none;filter:blur(10px)}
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr;gap:34px}
+@media (min-width:860px){.steps{grid-template-columns:repeat(3,1fr);gap:26px}}
+.step{position:relative;padding:26px 2px 0;border-top:1px solid rgba(255,255,255,.12);transition:border-color .5s}
+.step::before{content:"";position:absolute;top:-4px;left:0;width:7px;height:7px;transform:rotate(45deg);background:var(--holo);background-size:200% 100%;border-radius:1px;box-shadow:0 0 12px rgba(var(--glow-rgb),.6);animation:holoShift 8s linear infinite}
+.step:hover{border-top-color:rgba(var(--glow-rgb),.5)}
+.step-no{font-family:var(--serif);font-style:italic;font-weight:500;font-size:clamp(52px,10vw,78px);line-height:.9;letter-spacing:-.02em;background:var(--holo);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:holoShift 10s linear infinite;display:inline-block}
+.step-en{margin-top:14px;font-size:10.5px;font-weight:800;letter-spacing:.16em;color:var(--gold)}
+.step h3{margin:10px 0 0;font-size:clamp(19px,2.6vw,24px);font-weight:800;letter-spacing:-.035em;line-height:1.35}
+.step p{margin:10px 0 0;font-size:13px;line-height:1.8;color:var(--ink-dim);font-weight:300;max-width:360px}
+.step-arrow{display:none}
+@media (min-width:860px){
+  .step-arrow{display:block;position:absolute;top:-1px;right:-19px;color:rgba(var(--ink-rgb),.28);font-size:15px;line-height:1;transform:translateY(-50%);z-index:1}
+}
+@media (min-width:760px){.step p{font-size:14.5px}}
+
+/* ================= QR CARD ================= */
+#qr{background:
+  radial-gradient(60% 55% at 80% 40%,rgba(var(--glow-rgb),.12),transparent 65%),
+  radial-gradient(50% 50% at 15% 75%,rgba(140,168,255,.1),transparent 65%),
+  var(--bg);
+  border-top:1px solid rgba(255,255,255,.05)}
+.qr-layout{display:grid;grid-template-columns:1fr;gap:40px;align-items:center}
+@media (min-width:920px){.qr-layout{grid-template-columns:1.05fr .95fr;gap:64px}}
+.qr-copy .sec-sub{max-width:460px}
+.qr-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
+@media (min-width:760px){.qr-actions{gap:12px;margin-top:34px}}
+
+.bizcard{
+  position:relative;width:100%;max-width:min(356px,100%);margin:0 auto;padding:24px 22px 20px;border-radius:26px;overflow:hidden;isolation:isolate;
+  border:1px solid transparent;
+  background:linear-gradient(155deg,var(--card1) 0%,var(--card2) 46%,var(--card3) 100%) padding-box,
+             var(--biz-grad) border-box;
+  box-shadow:0 40px 90px -34px var(--btn-glow),0 0 70px -24px rgba(150,160,255,.3),inset 0 1px 0 rgba(255,255,255,.08);
+}
+.bizcard::before{content:"";position:absolute;inset:-60%;z-index:-1;pointer-events:none;background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.13) 50%,transparent 58%);animation:sheen 6.5s ease-in-out infinite}
+@keyframes sheen{0%{transform:translateX(-55%)}55%,100%{transform:translateX(55%)}}
+.bizcard::after{content:"";position:absolute;inset:9px;border-radius:18px;border:1px solid rgba(255,255,255,.07);pointer-events:none}
+.bc-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:9px;font-weight:800;letter-spacing:.1em;color:rgba(var(--ink-rgb),.62)}
+.bc-vip{font-family:var(--sans);font-style:normal;font-weight:800;font-size:10px;letter-spacing:.03em;background:var(--holo);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:holoShift 8s linear infinite;white-space:nowrap}
+.bc-name{margin:18px 0 4px;font-family:var(--serif);font-weight:600;font-size:38px;line-height:1.05;letter-spacing:-.01em;background:var(--name-grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.bc-role{font-size:9px;font-weight:700;letter-spacing:.18em;color:var(--ink-dim)}
+.bc-line{height:1px;margin:16px 0 18px;background:var(--holo);background-size:200% 100%;opacity:.65;animation:holoShift 8s linear infinite}
+.bc-qr{width:min(196px,52vw);aspect-ratio:1/1;margin:0 auto;background:#FFFFFF;border-radius:16px;padding:9px;box-shadow:0 16px 44px -16px rgba(0,0,0,.9),0 0 0 1px rgba(var(--glow-rgb),.4)}
+.bc-qr img{width:100%;height:100%;display:block;border-radius:8px}
+.bc-phone{margin:16px 0 0;text-align:center;font-size:21px;font-weight:800;letter-spacing:.07em;background:var(--gold-text);-webkit-background-clip:text;background-clip:text;color:transparent}
+.bc-phone a{text-decoration:none}
+.bc-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 8px;margin-top:15px;padding-top:12px;border-top:1px solid rgba(255,255,255,.08);font-size:8.5px;font-weight:600;letter-spacing:.06em;color:var(--ink-faint)}
+
+/* ================= BUTTONS ================= */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:13px 20px;border-radius:999px;font-size:13px;font-weight:700;letter-spacing:-.01em;line-height:1.2;text-decoration:none;border:1px solid transparent;cursor:pointer;transition:transform .35s var(--ease),box-shadow .35s var(--ease),background .35s,border-color .35s;white-space:nowrap;font-family:var(--sans)}
+@media (min-width:760px){.btn{padding:15px 26px;font-size:14.5px}}
+.btn-gold{background:var(--btn-grad);color:var(--btn-ink);box-shadow:0 14px 36px -14px var(--btn-glow)}
+.btn-gold:hover,.btn-gold:focus-visible{transform:translateY(-2px);box-shadow:0 20px 46px -14px var(--btn-glow);outline:none}
+.btn-ghost{color:var(--ink);background:rgba(255,255,255,.035);border-color:rgba(255,255,255,.2);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.btn-ghost:hover,.btn-ghost:focus-visible{border-color:rgba(var(--glow-rgb),.65);background:rgba(var(--glow-rgb),.09);transform:translateY(-2px);outline:none}
+
+/* ================= CONTACT ================= */
+#contact{position:relative;overflow:hidden;border-top:1px solid rgba(255,255,255,.05);padding-bottom:clamp(64px,9vw,120px)}
+#contact::before{content:"";position:absolute;left:50%;bottom:-42%;width:96vmax;height:70vmax;transform:translateX(-50%);background:
+  radial-gradient(ellipse at 36% 62%,rgba(255,192,104,.4),transparent 56%),
+  radial-gradient(ellipse at 68% 52%,rgba(236,150,228,.3),transparent 58%),
+  radial-gradient(ellipse at 54% 74%,rgba(112,210,255,.26),transparent 58%);
+  filter:blur(30px);pointer-events:none}
+.contact-inner{text-align:center;display:flex;flex-direction:column;align-items:center}
+.contact-title{margin:18px 0 0;font-family:var(--sans);font-style:normal;font-weight:900;font-size:clamp(30px,8.6vw,64px);line-height:1.16;letter-spacing:-.045em;background:var(--contact-grad);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:holoShift 10s linear infinite;padding:0 .06em .1em}
+.contact-kr{margin:16px 0 0;font-size:clamp(16px,3.6vw,24px);font-weight:700;letter-spacing:-.035em;line-height:1.5;color:var(--ink)}
+.contact-cta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:30px;width:100%;max-width:340px}
+.contact-cta .btn{width:100%}
+@media (min-width:760px){.contact-cta{gap:13px;margin-top:40px;max-width:440px}}
+
+/* ================= INQUIRY (비밀글 문의) ================= */
+#inquiry{position:relative;border-top:1px solid rgba(255,255,255,.05);background:
+  radial-gradient(55% 45% at 18% 12%,rgba(140,168,255,.09),transparent 65%),
+  linear-gradient(to bottom,var(--bg),var(--bg2) 55%,var(--bg))}
+.inq-layout{display:grid;grid-template-columns:1fr;gap:22px;align-items:start}
+@media (min-width:920px){.inq-layout{grid-template-columns:1.02fr .98fr;gap:40px}}
+.inq-form,.inq-board{position:relative;width:100%;max-width:100%;min-width:0;border-radius:24px;border:1px solid transparent;
+  background:linear-gradient(180deg,var(--sheet1) 0%,var(--sheet2) 65%,var(--bg) 100%) padding-box,var(--holo-soft) border-box;
+  padding:20px 16px 22px;box-shadow:0 24px 60px -34px rgba(255,186,104,.35)}
+@media (min-width:760px){.inq-form,.inq-board{padding:26px 24px}}
+.inq-form-title,.inq-board-title{margin:0 0 4px;font-size:15px;font-weight:800;letter-spacing:-.02em;color:var(--ink)}
+.inq-form-sub{margin:0 0 4px;font-size:11.5px;line-height:1.6;color:var(--ink-dim);font-weight:400}
+.inq-field{display:block;margin-top:13px;min-width:0}
+.inq-field > span{display:block;margin-bottom:6px;font-size:11px;font-weight:700;letter-spacing:.02em;color:var(--ink-dim)}
+.inq-field input,.inq-field textarea{display:block;width:100%;max-width:100%;min-width:0;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.15);border-radius:14px;color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5;padding:11px 13px;outline:none;transition:border-color .3s,background .3s;-webkit-appearance:none;appearance:none}
+.inq-field textarea{min-height:110px;resize:vertical}
+.inq-field input::placeholder,.inq-field textarea::placeholder{color:rgba(var(--ink-rgb),.3)}
+.inq-field input:focus,.inq-field textarea:focus{border-color:rgba(var(--glow-rgb),.65);background:rgba(var(--glow-rgb),.06)}
+.inq-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:339px){.inq-row{grid-template-columns:1fr}}
+.inq-submit{width:100%;margin-top:18px}
+.inq-msg{min-height:18px;margin:10px 0 0;font-size:11.5px;font-weight:600;line-height:1.5;color:var(--gold);text-align:center}
+.inq-msg.err{color:#FF9E8A}
+.inq-note{margin:12px 0 0;font-size:10.5px;line-height:1.6;color:var(--ink-faint);text-align:center}
+.inq-list{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:340px;overflow-y:auto;overscroll-behavior:contain}
+.inq-item{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:13px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);cursor:pointer;text-align:left;font-family:var(--sans);color:var(--ink);transition:border-color .3s,background .3s}
+.inq-item:hover,.inq-item:focus-visible{border-color:rgba(var(--glow-rgb),.55);background:rgba(var(--glow-rgb),.08);outline:none}
+.inq-item-t{min-width:0;font-size:12.5px;font-weight:700;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inq-item-d{flex-shrink:0;font-size:10px;color:var(--ink-faint);letter-spacing:.02em}
+.inq-empty{margin:0;padding:16px 14px;border-radius:14px;border:1px dashed rgba(255,255,255,.14);font-size:12px;line-height:1.6;color:var(--ink-dim);text-align:center}
+.inq-panel{padding:6px 20px 24px}
+@media (min-width:760px){.inq-panel{padding:8px 28px 28px}}
+.inq-title{margin:6px 0 0;font-size:clamp(18px,4.6vw,22px);font-weight:900;letter-spacing:-.03em;line-height:1.4;word-break:keep-all;overflow-wrap:break-word}
+.inq-date{margin:6px 0 0;font-size:11px;color:var(--ink-faint)}
+.inq-panel .sheet-kicker{margin:4px 0 4px}
+.inq-unlock .inq-field{margin-top:14px}
+.inq-err{min-height:16px;margin:8px 0 0;font-size:11.5px;font-weight:700;color:#FF9E8A}
+.inq-content{margin-top:14px;padding:14px 15px;border-radius:16px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);font-size:13.5px;line-height:1.75;color:rgba(var(--ink-rgb),.9);white-space:pre-wrap;word-break:break-word;max-height:44svh;overflow-y:auto;overscroll-behavior:contain}
+.inq-meta{margin:10px 0 0;font-size:11.5px;line-height:1.6;color:var(--ink-dim);word-break:break-all}
+.inq-cta{display:flex;justify-content:center;margin-top:16px}
+.inq-cta .btn{width:100%;max-width:260px}
+
+/* ================= INSTALL SHEET ================= */
+.install-panel{padding:6px 20px 24px;text-align:center}
+@media (min-width:760px){.install-panel{padding:10px 30px 30px}}
+.install-title{margin:4px 0 0;font-size:19px;font-weight:900;letter-spacing:-.035em}
+.install-lead{margin:8px 0 0;font-size:12.5px;line-height:1.7;color:var(--ink-dim)}
+.install-steps{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-direction:column;gap:8px;text-align:left}
+.install-steps li{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);font-size:12.5px;line-height:1.65;color:rgba(var(--ink-rgb),.88)}
+.install-steps li > b{flex-shrink:0;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--btn-grad);color:var(--btn-ink);font-size:11px;font-weight:800}
+.install-steps strong{color:var(--gold);font-weight:800}
+.install-panel .btn{margin-top:16px;width:100%;max-width:260px}
+.foot-install{background:none;border:none;padding:0;margin:0;color:var(--gold);font:inherit;font-weight:700;cursor:pointer;letter-spacing:.01em;touch-action:manipulation}
+.foot-install:hover{text-decoration:underline}
+
+/* ================= FOOTER ================= */
+.footer{width:100%;max-width:100%;overflow-x:hidden;overflow-x:clip;border-top:1px solid var(--hair);padding:22px 20px 26px;background:var(--bg)}
+@media (min-width:760px){.footer{padding:26px 36px 30px}}
+.foot-line{margin:0 auto;max-width:1240px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 18px;font-size:11px;letter-spacing:.02em;color:var(--ink-faint)}
+.foot-line .fb{font-weight:700;color:rgba(var(--ink-rgb),.72);letter-spacing:.01em}
+.foot-line a{text-decoration:none;color:var(--gold)}
+@media (min-width:760px){.foot-line{font-size:12px}}
+
+/* ================= SHEET (MODAL) ================= */
+.sheet{position:fixed;inset:0;z-index:90;display:flex;align-items:flex-end;justify-content:center;visibility:hidden;opacity:0;transition:opacity .4s var(--ease),visibility .4s}
+.sheet.open{visibility:visible;opacity:1}
+.sheet-backdrop{position:absolute;inset:0;background:rgba(3,3,7,.74);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.sheet-panel{
+  position:relative;width:100%;max-width:600px;max-height:92svh;overflow-y:auto;overscroll-behavior:contain;
+  border-radius:26px 26px 0 0;border:1px solid transparent;
+  background:linear-gradient(180deg,var(--sheet1) 0%,var(--sheet2) 60%,var(--bg) 100%) padding-box,var(--holo-soft) border-box;
+  box-shadow:0 -20px 80px -20px rgba(255,186,104,.28),0 0 0 1px rgba(0,0,0,.4);
+  transform:translateY(40px);transition:transform .5s var(--ease);
+  -webkit-overflow-scrolling:touch;
+}
+.sheet.open .sheet-panel{transform:none}
+@media (min-width:760px){
+  .sheet{align-items:center;padding:28px}
+  .sheet-panel{border-radius:26px;max-height:88vh}
+  .sheet.open .sheet-panel{transform:none}
+  .sheet-panel{transform:translateY(20px) scale(.98);transition:transform .5s var(--ease)}
+}
+.sheet-bar{position:sticky;top:0;z-index:9;height:0;display:flex;justify-content:flex-end;padding:12px 12px 0;pointer-events:none}
+.sheet-close{pointer-events:auto;width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.22);background:rgba(10,10,16,.72);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:var(--ink);font-size:14px;line-height:1;cursor:pointer;display:grid;place-items:center;transition:background .3s,border-color .3s;padding:0}
+.sheet-close:hover{border-color:rgba(var(--glow-rgb),.7);background:rgba(var(--glow-rgb),.15)}
+.sheet-grab{width:40px;height:4px;border-radius:99px;background:rgba(255,255,255,.18);margin:10px auto 0}
+@media (min-width:760px){.sheet-grab{display:none}}
+
+.case-hero{position:relative;aspect-ratio:16/10;overflow:hidden;background:var(--card2)}
+.case-hero img{width:100%;height:100%;object-fit:cover;display:block}
+.case-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,var(--card2) 0%,transparent 42%)}
+.case-body{padding:6px 20px 24px}
+@media (min-width:760px){.case-body{padding:8px 30px 30px}}
+.case-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.case-meta .wc-badge{position:static;display:inline-block}
+.case-body h3{margin:0;font-size:clamp(21px,4.6vw,28px);font-weight:900;letter-spacing:-.04em;line-height:1.3}
+.case-lead{margin:10px 0 0;font-size:13.5px;line-height:1.75;color:var(--ink-dim);font-weight:300}
+.case-points-head{display:flex;align-items:baseline;justify-content:space-between;margin:24px 0 4px;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,.1)}
+.case-points-head span{font-size:13px;font-weight:800;letter-spacing:-.02em;color:var(--gold)}
+.case-points-head b{font-size:8.5px;font-weight:800;letter-spacing:.26em;color:var(--ink-faint)}
+.case-points{list-style:none;margin:0;padding:0}
+.case-points li{display:flex;gap:14px;align-items:flex-start;padding:13px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.case-points li:last-child{border-bottom:none}
+.case-points .pt-no{flex-shrink:0;font-family:var(--serif);font-style:italic;font-weight:600;font-size:17px;line-height:1.5;width:26px;background:var(--holo);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent}
+.case-points p{margin:0;font-size:13.5px;line-height:1.65;color:rgba(var(--ink-rgb),.86);letter-spacing:-.01em}
+@media (min-width:760px){.case-points p{font-size:14.5px}}
+.case-cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.case-cta .btn{flex:1 1 140px}
+
+.qr-panel{padding:14px 16px 22px;text-align:center}
+@media (min-width:760px){.qr-panel{padding:16px 28px 28px}}
+.sheet-kicker{margin:6px 0 16px;font-size:11px;font-weight:800;letter-spacing:.12em;color:var(--gold)}
+.qr-cta{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin-top:20px}
+.qr-cta .btn{flex:1 1 130px;max-width:220px}
+
+/* ================= TOAST ================= */
+.toast{position:fixed;left:50%;bottom:26px;z-index:120;max-width:calc(100vw - 32px);transform:translate(-50%,18px);opacity:0;pointer-events:none;padding:12px 20px;border-radius:999px;font-size:12.5px;font-weight:700;color:var(--btn-ink);background:var(--btn-grad);box-shadow:0 18px 44px -14px var(--btn-glow);transition:opacity .35s var(--ease),transform .35s var(--ease)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+  /* 기기 애니메이션 감소 설정에서도 배경 오로라는 은은하게 계속 유영 */
+  .aurora i{animation-duration:13s!important;animation-iteration-count:infinite!important}
+  .marquee-track{animation:none}
+  html{scroll-behavior:auto}
+}
+`;
+  var PROMO_V3_TPL = `<!DOCTYPE html>
+<html lang="ko" data-theme="%%THEME_ID%%">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="%%THEME_COLOR%%">
+<meta name="description" content="%%META_DESC%%">
+<title>%%TITLE%%</title>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="%%NAME%%">
+<style>
+%%V3_CSS%%
+</style>
+</head>
+<body>
+
+
+<!-- ================= NAV ================= -->
+<header class="nav" id="nav">
+  <div class="nav-inner">
+    %%BRAND_HTML%%
+    <nav class="nav-links" aria-label="주요 메뉴">
+      <a href="#work"><span class="nl">사례</span></a>
+      <a href="#about"><span class="nl">소개</span></a>
+      <a href="#qr"><span class="nl">명함</span></a>
+      <a href="#inquiry"><span class="nl">문의</span></a>
+    </nav>
+  </div>
+</header>
+
+<!-- ================= HERO ================= -->
+<section class="hero" id="top">
+  <div class="hero-fx" aria-hidden="true">
+    <div class="aurora">
+      <i class="a1"></i><i class="a2"></i><i class="a3"></i><i class="a4"></i><i class="a5"></i>
+    </div>
+    <div class="hero-grid"><span></span><span></span><span></span><span></span></div>
+    <canvas id="fx"></canvas>
+    <div class="hero-grain"></div>
+    <div class="hero-vignette"></div>
+  </div>
+
+  <div class="hero-inner">
+    <p class="hero-tag"><span class="pulse"></span>실전 마케팅 스튜디오</p>
+
+    <div class="hero-mid">
+      <h1 class="hero-title">
+        <span class="ht-line l1"><span class="ht-word">단골을</span><span class="ht-word">만드는</span></span>
+        <span class="ht-line l2"><span class="ht-word gold-text">브랜드</span><span class="ht-word holo-text">경험</span></span>
+      </h1>
+      <p class="hero-note">브랜드의 첫인상을 단골로 바꾸는 스튜디오. 광고 마케팅부터 원페이지, 숏폼, 블로그까지 한 팀이 끝까지 만듭니다.</p>
+    </div>
+
+    <div class="hero-bottom">
+      <span class="hb-left">원페이지 · 숏폼 · 블로그 · 카드뉴스</span>
+      <span class="hb-right">%%HB_TEL%%</span>
+    </div>
+  </div>
+</section>
+
+<!-- ================= MARQUEE ================= -->
+<div class="marquee" aria-hidden="true">
+  <div class="marquee-track">
+    <div class="marquee-group">
+      <span class="item fill">단골을 만드는 기술</span><span class="prism"></span>
+      <span class="item outline">1,000만 원급 퀄리티</span><span class="prism"></span>
+      <span class="item fill">원페이지</span><span class="prism"></span>
+      <span class="item outline">숏폼</span><span class="prism"></span>
+      <span class="item fill">카드뉴스</span><span class="prism"></span>
+      <span class="item outline">블로그</span><span class="prism"></span>
+    </div>
+    <div class="marquee-group">
+      <span class="item fill">단골을 만드는 기술</span><span class="prism"></span>
+      <span class="item outline">1,000만 원급 퀄리티</span><span class="prism"></span>
+      <span class="item fill">원페이지</span><span class="prism"></span>
+      <span class="item outline">숏폼</span><span class="prism"></span>
+      <span class="item fill">카드뉴스</span><span class="prism"></span>
+      <span class="item outline">블로그</span><span class="prism"></span>
+    </div>
+  </div>
+</div>
+
+<!-- ================= WORK ================= -->
+<section class="section" id="work">
+  <div class="wrap">
+    <header class="sec-head reveal">
+      <div class="sec-eyebrow"><span class="num">01</span><span class="line"></span><span>포트폴리오</span></div>
+      <h2 class="sec-title">실제 제작 <em>사례</em></h2>
+      <p class="sec-sub">브랜드의 인상을 단골로 바꾼 네 가지 작업. 카드를 눌러 케이스 스터디를 확인하세요.</p>
+    </header>
+
+    <div class="work-grid">
+%%WORK_CARDS%%
+    </div>
+  </div>
+</section>
+
+<!-- ================= ABOUT ================= -->
+<section class="section" id="about">
+  <div class="wrap">
+    <header class="sec-head reveal">
+      <div class="sec-eyebrow"><span class="num">02</span><span class="line"></span><span>진행 방식</span></div>
+      <h2 class="sec-title">단골이 만들어지는 <em>과정</em></h2>
+      <p class="sec-sub">진단에서 제작, 확산까지 — 세 단계로 브랜드를 단골의 이유로 만듭니다.</p>
+    </header>
+
+    <ol class="steps">
+      <li class="step reveal">
+        <div class="step-no">01</div>
+        <div class="step-en">전략</div>
+        <h3>브랜드 진단 및 타깃 설계</h3>
+        <p>지금의 브랜드를 진단하고, 어떤 고객에게 어떤 인상으로 남아야 하는지 포지션과 타깃을 설계합니다.</p>
+        <span class="step-arrow" aria-hidden="true">✧</span>
+      </li>
+      <li class="step reveal">
+        <div class="step-no">02</div>
+        <div class="step-en">제작</div>
+        <h3>전담 스튜디오 고감도 제작</h3>
+        <p>전담 스튜디오가 원페이지·블로그·숏폼·비주얼을 브랜드의 톤에 맞춰 고감도로 제작합니다.</p>
+        <span class="step-arrow" aria-hidden="true">✧</span>
+      </li>
+      <li class="step reveal">
+        <div class="step-no">03</div>
+        <div class="step-en">확장</div>
+        <h3>검색·채널 확산 및 단골 전환</h3>
+        <p>검색과 채널로 확산시키고, 찾아온 고객이 다시 찾는 단골로 이어지도록 끝까지 관리합니다.</p>
+        <span class="step-arrow" aria-hidden="true">✧</span>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<!-- ================= QR ================= -->
+<section class="section" id="qr">
+  <div class="wrap qr-layout">
+    <div class="qr-copy reveal">
+      <div class="sec-eyebrow"><span class="num">03</span><span class="line"></span><span>모바일 명함</span></div>
+      <h2 class="sec-title">골드·홀로그램 <em>QR 명함</em></h2>
+      <p class="sec-sub">블랙 메탈 위에 금빛과 무지개 홀로그램 라인을 감싼 하이엔드 명함. 스캔 한 번으로 브랜드의 모든 채널과 연결됩니다.</p>
+      <div class="qr-actions">
+        %%QR_TEL_BTN%%
+        <button class="btn btn-ghost js-install" type="button">📲 바로가기 설치</button>
+      </div>
+    </div>
+
+    <div class="reveal">
+      <div class="bizcard" id="qrCard">
+        %%BIZCARD_INNER%%
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= INQUIRY (비밀글 문의) ================= -->
+<section class="section" id="inquiry">
+  <div class="wrap">
+    <header class="sec-head reveal">
+      <div class="sec-eyebrow"><span class="num">04</span><span class="line"></span><span>비밀글 문의</span></div>
+      <h2 class="sec-title">비밀글로 남기는 <em>상담 문의</em></h2>
+      <p class="sec-sub">성함과 연락처, 문의 내용을 남겨 주세요. 비밀번호로 잠긴 문의는 본인이나 관리자만 열어 볼 수 있습니다.</p>
+    </header>
+
+    <div class="inq-layout">
+      <form class="inq-form reveal" id="inqForm" autocomplete="off" novalidate>
+        <p class="inq-form-title">🔒 비밀글 작성</p>
+        <p class="inq-form-sub">비밀번호(숫자 4자리)를 설정하면 목록에서 비밀번호로만 열어 볼 수 있습니다.</p>
+        <div class="inq-row">
+          <label class="inq-field"><span>성함 / 상호</span><input id="inqNameInput" name="name" type="text" maxlength="24" placeholder="예) OO식당" required></label>
+          <label class="inq-field"><span>연락처</span><input id="inqPhoneInput" name="phone" type="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000" required></label>
+        </div>
+        <label class="inq-field"><span>비밀번호 (숫자 4자리)</span><input id="inqPwCreate" name="pw" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="••••" required></label>
+        <label class="inq-field"><span>문의 내용</span><textarea id="inqContentInput" name="content" maxlength="1000" placeholder="원하시는 내용을 편하게 적어 주세요." required></textarea></label>
+        <button class="btn btn-gold inq-submit" type="submit">🔒 비밀글 등록</button>
+        <p class="inq-msg" id="inqMsg" role="status" aria-live="polite"></p>
+      </form>
+
+      <div class="inq-board reveal">
+        <p class="inq-board-title">📋 등록된 문의</p>
+        <p class="inq-form-sub">항목을 누른 뒤 비밀번호를 입력하면 내용을 확인할 수 있습니다.</p>
+        <ul class="inq-list" id="inqList"></ul>
+        <p class="inq-note">테스트 페이지에서는 현재 기기에 저장됩니다.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= CONTACT ================= -->
+<section class="section" id="contact">
+  <div class="wrap contact-inner reveal">
+    <div class="sec-eyebrow center"><span class="num">05</span><span class="line"></span><span>상담 문의</span><span class="line"></span></div>
+    <h2 class="contact-title">지금 바로 시작하세요</h2>
+    <p class="contact-kr">단골이 찾아오는 브랜드를 함께 만듭니다</p>
+    %%CONTACT_CTA_BLOCK%%
+  </div>
+</section>
+
+<!-- ================= FOOTER ================= -->
+<footer class="footer">
+  <p class="foot-line">
+    <span class="fb">%%FOOT_BRAND%%</span>
+    %%FOOT_TEL%%
+    <button class="foot-install js-install" type="button">📲 바로가기 설치</button>
+  </p>
+</footer>
+
+<!-- ================= CASE STUDY SHEET ================= -->
+<div class="sheet" id="caseSheet" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="caseTitle">
+  <div class="sheet-backdrop" data-close></div>
+  <div class="sheet-panel" role="document">
+    <div class="sheet-bar"><button class="sheet-close" type="button" aria-label="닫기" data-close>✕</button></div>
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <div class="case-hero"><img id="caseImg" src="%%CASE_IMG0%%" alt="" width="1280" height="800"></div>
+    <div class="case-body">
+      <div class="case-meta"><span class="wc-badge best" id="caseBadge">인기</span><span class="wc-tag static" id="caseTag">원페이지 · QR명함</span></div>
+      <h3 id="caseTitle">프리미엄 모바일 원페이지 &amp; 디지털 명함</h3>
+      <p class="case-lead" id="caseLead"></p>
+      <div class="case-points-head"><span>핵심 전략 4가지</span><b>총 4가지</b></div>
+      <ol class="case-points" id="casePoints"></ol>
+      <div class="case-cta">
+        %%CASE_CTA%%
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= QR SHEET ================= -->
+<div class="sheet" id="qrSheet" aria-hidden="true" role="dialog" aria-modal="true" aria-label="골드·홀로그램 QR 명함">
+  <div class="sheet-backdrop" data-close></div>
+  <div class="sheet-panel qr-panel" role="document">
+    <div class="sheet-bar"><button class="sheet-close" type="button" aria-label="닫기" data-close>✕</button></div>
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <p class="sheet-kicker">골드 · 홀로그램 QR 명함</p>
+    <div class="bizcard">
+      %%BIZCARD_INNER%%
+    </div>
+    <div class="qr-cta">
+      %%QR_SHEET_CTA%%
+    </div>
+  </div>
+</div>
+
+<!-- ================= INQUIRY SHEET (비밀번호 확인) ================= -->
+<div class="sheet" id="inquirySheet" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="inqSheetTitle">
+  <div class="sheet-backdrop" data-close></div>
+  <div class="sheet-panel inq-panel" role="document">
+    <div class="sheet-bar"><button class="sheet-close" type="button" aria-label="닫기" data-close>✕</button></div>
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <div id="inqLockStep" class="inq-unlock">
+      <p class="sheet-kicker">비밀글 확인</p>
+      <h3 class="inq-title" id="inqSheetTitle">🔒 <span id="inqSheetName"></span>님의 상담 문의</h3>
+      <p class="inq-date" id="inqSheetDate"></p>
+      <label class="inq-field"><span>비밀번호 (4자리)</span><input id="inqPwInput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="숫자 4자리"></label>
+      <p class="inq-err" id="inqErr" role="alert"></p>
+      <div class="inq-cta"><button class="btn btn-gold" type="button" id="inqUnlockBtn">🔓 확인하고 열기</button></div>
+    </div>
+    <div id="inqOpenStep" hidden>
+      <p class="sheet-kicker">비밀글 확인 완료</p>
+      <h3 class="inq-title">🔒 <span id="inqOpenName"></span>님의 상담 문의</h3>
+      <p class="inq-date" id="inqOpenDate"></p>
+      <div class="inq-content" id="inqOpenContent"></div>
+      <p class="inq-meta" id="inqOpenMeta"></p>
+      <div class="inq-cta"><button class="btn btn-ghost" type="button" data-close>닫기</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= INSTALL SHEET (홈 화면 바로가기) ================= -->
+<div class="sheet" id="installSheet" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="installTitle">
+  <div class="sheet-backdrop" data-close></div>
+  <div class="sheet-panel install-panel" role="document">
+    <div class="sheet-bar"><button class="sheet-close" type="button" aria-label="닫기" data-close>✕</button></div>
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <p class="sheet-kicker">홈 화면 바로가기</p>
+    <h3 class="install-title" id="installTitle">📲 홈 화면에 바로가기 설치</h3>
+    <p class="install-lead">주소창 없이 앱처럼 열 수 있게, 바탕화면에 아이콘을 추가해 드립니다.</p>
+    <ol class="install-steps">
+      <li><b>1</b><span>카카오톡·인앱 브라우저라면 오른쪽 위 <strong>⋮</strong> → <strong>다른 브라우저로 열기</strong>(크롬)를 눌러 주세요.</span></li>
+      <li><b>2</b><span>크롬은 오른쪽 위 <strong>⋮</strong> → <strong>홈 화면에 추가</strong> → <strong>추가</strong>를 누르면 끝!</span></li>
+      <li><b>3</b><span>사파리(아이폰)는 아래 <strong>공유</strong> 버튼 → <strong>홈 화면에 추가</strong>를 눌러 주세요.</span></li>
+    </ol>
+    <button class="btn btn-ghost" type="button" data-close>확인했습니다</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite">링크가 복사되었습니다</div>
+
+
+<script>%%SCRIPT%%</script>
+</body>
+</html>`;
+  var PROMO_V3_SCRIPT = `
+(function(){
+  "use strict";
+  document.documentElement.classList.add('js');
+  var SITE = location.href;
+
+  /* ---------- 모바일 인앱 브라우저 확대(줌) 방지 ----------
+     스크롤·스와이프 중 핀치줌 / 더블탭 확대가 걸리면 화면이 커지며 왼쪽이 잘림 → 원천 차단 */
+  (function(){
+    var docEl = document.documentElement;
+    function isInteractive(t){
+      return !!(t && t.closest && t.closest('a,button,.btn,[role="button"],input,select,textarea,label'));
+    }
+    function blockMulti(e){
+      if(e.touches && e.touches.length > 1){ e.preventDefault(); }
+    }
+    document.addEventListener('touchstart', blockMulti, {passive:false});
+    document.addEventListener('touchmove', blockMulti, {passive:false});
+    ['gesturestart','gesturechange','gestureend'].forEach(function(n){
+      document.addEventListener(n, function(e){ e.preventDefault(); }, {passive:false});
+    });
+    /* 더블탭 확대 방지 — 버튼·링크 클릭은 그대로 통과 */
+    var lastTap = 0;
+    document.addEventListener('touchend', function(e){
+      var now = Date.now();
+      if(now - lastTap <= 320 && !isInteractive(e.target)){ e.preventDefault(); }
+      lastTap = now;
+    }, {passive:false});
+    document.addEventListener('dblclick', function(e){
+      if(!isInteractive(e.target)) e.preventDefault();
+    }, {passive:false});
+    /* 가로 방향으로 밀린 스크롤 위치 보정(항상 scrollLeft = 0) */
+    function resetX(){
+      if(window.scrollX !== 0){ window.scrollTo(0, window.scrollY); }
+      if(docEl.scrollLeft) docEl.scrollLeft = 0;
+      if(document.body && document.body.scrollLeft) document.body.scrollLeft = 0;
+    }
+    window.addEventListener('load', resetX);
+    window.addEventListener('resize', resetX);
+    window.addEventListener('orientationchange', function(){ setTimeout(resetX, 120); });
+    window.addEventListener('scroll', resetX, {passive:true});
+    resetX();
+  })();
+
+  /* ---------- nav scroll state ---------- */
+  var nav = document.getElementById('nav');
+  function onScroll(){ if(window.scrollY > 24){ nav.classList.add('scrolled'); } else { nav.classList.remove('scrolled'); } }
+  window.addEventListener('scroll', onScroll, {passive:true}); onScroll();
+
+  /* ---------- reveal on scroll ---------- */
+  var reveals = Array.prototype.slice.call(document.querySelectorAll('.reveal'));
+  if('IntersectionObserver' in window){
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(en){
+        if(en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target); }
+      });
+    }, {threshold:0.12, rootMargin:'0px 0px -6% 0px'});
+    reveals.forEach(function(el, i){
+      var sibs = Array.prototype.slice.call(el.parentNode.children).indexOf(el);
+      el.style.transitionDelay = Math.min(sibs, 3) * 90 + 'ms';
+      io.observe(el);
+    });
+  } else {
+    reveals.forEach(function(el){ el.classList.add('in'); });
+  }
+
+  /* ---------- hero particle canvas ---------- */
+  (function(){
+    var cv = document.getElementById('fx');
+    if(!cv) return;
+    var ctx = cv.getContext('2d');
+    var hero = document.getElementById('top');
+    var mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    var reduce = !!(mq && mq.matches);
+    var w = 0, h = 0, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var parts = [], raf = null, frames = 0, last = 0, speed = reduce ? 0.45 : %%FX_SPEED%%;
+    var pointer = { x:-9999, y:-9999, vx:0, vy:0, active:false, t:0 };
+    var LINK_DIST = %%FX_LINK%%;
+    var TONES = %%TONES%%;
+
+    function build(){
+      var n = w < 600 ? 64 : (w < 1000 ? 92 : 120);
+      parts = [];
+      for(var i=0;i<n;i++){
+        var big = Math.random() < 0.18;
+        parts.push({
+          x: Math.random()*w, y: Math.random()*h,
+          r: big ? Math.random()*2.2 + 1.7 : Math.random()*1.5 + 0.8,
+          vx: (Math.random()-0.5)*0.62,
+          vy: -(Math.random()*0.72 + 0.24),
+          a: Math.random()*Math.PI*2,
+          sp: Math.random()*0.045 + 0.02,
+          tw: Math.random()*0.45 + 0.55,
+          glow: 0, pulse: 0,
+          c: TONES[(Math.random()*TONES.length)|0]
+        });
+      }
+    }
+    function size(){
+      w = hero.clientWidth; h = hero.clientHeight;
+      cv.width = Math.max(1, Math.round(w*dpr)); cv.height = Math.max(1, Math.round(h*dpr));
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+      build();
+      render();
+    }
+    function render(){
+      /* 이전 프레임을 투명하게 지워 꼬리를 남기고(오로라가 비쳐 보임) 입자는 가산 합성으로 빛나게 */
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fillStyle = 'rgba(0,0,0,0.16)';
+      ctx.fillRect(0,0,w,h);
+      ctx.globalCompositeOperation = 'lighter';
+
+      /* 별자리 연결선 */
+      for(var i=0;i<parts.length;i++){
+        var p = parts[i];
+        for(var j=i+1;j<parts.length;j++){
+          var q = parts[j];
+          var dx = q.x - p.x, dy = q.y - p.y;
+          var d2 = dx*dx + dy*dy;
+          if(d2 < LINK_DIST*LINK_DIST){
+            var la = (1 - Math.sqrt(d2)/LINK_DIST) * 0.26 * Math.min(1, (p.tw + q.tw) * 0.62);
+            if(la > 0.012){
+              ctx.strokeStyle = 'rgba('+p.c[0]+','+p.c[1]+','+p.c[2]+','+la.toFixed(3)+')';
+              ctx.lineWidth = 0.7;
+              ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(q.x,q.y); ctx.stroke();
+            }
+          }
+        }
+      }
+      /* 입자 */
+      for(var i=0;i<parts.length;i++){
+        var p = parts[i];
+        var tw = 0.35 + 0.65 * (0.5 + 0.5*Math.sin(p.a * 1.8));
+        var al = Math.min(1, p.tw * tw + p.glow);
+        ctx.beginPath();
+        ctx.fillStyle = 'rgba('+p.c[0]+','+p.c[1]+','+p.c[2]+','+(al*0.30).toFixed(3)+')';
+        ctx.arc(p.x, p.y, p.r*5.2, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath();
+        ctx.fillStyle = 'rgba('+p.c[0]+','+p.c[1]+','+p.c[2]+','+(al*0.95).toFixed(3)+')';
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath();
+        ctx.fillStyle = 'rgba(255,255,255,'+(al*0.85).toFixed(3)+')';
+        ctx.arc(p.x, p.y, p.r*0.45, 0, Math.PI*2); ctx.fill();
+        if(p.pulse > 0){
+          ctx.beginPath();
+          ctx.strokeStyle = 'rgba('+p.c[0]+','+p.c[1]+','+p.c[2]+','+(p.pulse*0.5).toFixed(3)+')';
+          ctx.lineWidth = 1;
+          ctx.arc(p.x, p.y, p.r*(3.2 + (1 - p.pulse)*12), 0, Math.PI*2); ctx.stroke();
+        }
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    function tick(now){
+      now = now || 0;
+      if(!last) last = now;
+      var dt = Math.min(3, Math.max(0.2, (now - last) / 16.667));
+      last = now;
+      var k = dt * speed;
+      frames++;
+      if(pointer.active && (now - pointer.t > 900)){ pointer.active = false; pointer.vx = 0; pointer.vy = 0; }
+      pointer.vx *= Math.pow(0.88, k); pointer.vy *= Math.pow(0.88, k);
+      for(var i=0;i<parts.length;i++){
+        var p = parts[i];
+        p.a += p.sp * k;
+        p.x += (p.vx + Math.sin(p.a) * 0.55) * k;
+        p.y += p.vy * k;
+        if(pointer.active){
+          var ddx = p.x - pointer.x, ddy = p.y - pointer.y;
+          var dd2 = ddx*ddx + ddy*ddy, R = 130;
+          if(dd2 < R*R){
+            var dd = Math.sqrt(dd2) || 1;
+            var f = 1 - dd/R;
+            p.x += (ddx/dd) * f * 2.6 * k + pointer.vx * f * 0.4;
+            p.y += (ddy/dd) * f * 2.6 * k + pointer.vy * f * 0.4;
+            p.glow = Math.min(0.9, p.glow + f * 0.1 * k);
+          }
+        }
+        p.glow *= Math.pow(0.93, k);
+        if(p.pulse > 0){ p.pulse = Math.max(0, p.pulse - 0.04 * k); }
+        else if(Math.random() < 0.004 * k){ p.pulse = 1; }
+        if(p.y < -18){ p.y = h + 18; p.x = Math.random()*w; }
+        if(p.y > h + 18){ p.y = -18; p.x = Math.random()*w; }
+        if(p.x < -18) p.x = w + 18;
+        if(p.x > w + 18) p.x = -18;
+      }
+      render();
+      raf = requestAnimationFrame(tick);
+    }
+    function start(){ if(raf == null){ last = 0; raf = requestAnimationFrame(tick); } }
+    function stop(){ if(raf != null){ cancelAnimationFrame(raf); raf = null; } }
+    function onPointer(e){
+      var rect = hero.getBoundingClientRect();
+      var x = e.clientX - rect.left, y = e.clientY - rect.top;
+      if(y < -40 || y > rect.height + 40){ pointer.active = false; return; }
+      if(pointer.active){
+        pointer.vx = Math.max(-16, Math.min(16, x - pointer.x));
+        pointer.vy = Math.max(-16, Math.min(16, y - pointer.y));
+      }
+      pointer.x = x; pointer.y = y; pointer.active = true; pointer.t = (window.performance && performance.now) ? performance.now() : Date.now();
+    }
+    window.addEventListener('pointermove', onPointer, {passive:true});
+    if(!window.PointerEvent){ window.addEventListener('touchmove', function(e){ if(e.touches && e.touches[0]) onPointer(e.touches[0]); }, {passive:true}); }
+    if(mq){
+      var onMq = function(){ reduce = !!mq.matches; speed = reduce ? 0.45 : 1; };
+      if(mq.addEventListener) mq.addEventListener('change', onMq); else if(mq.addListener) mq.addListener(onMq);
+    }
+
+    size();
+    start();
+    var rz; window.addEventListener('resize', function(){ clearTimeout(rz); rz = setTimeout(size, 160); });
+    document.addEventListener('visibilitychange', function(){ if(document.hidden){ stop(); } else { start(); } });
+    /* 검수용 상태 노출 (화면 표시 없음) */
+    window.__fxDebug = function(){
+      var sx = 0, sy = 0;
+      for(var i=0;i<parts.length;i++){ sx += parts[i].x; sy += parts[i].y; }
+      return { frames: frames, count: parts.length, speed: speed, reduce: reduce,
+               sumX: Math.round(sx*100)/100, sumY: Math.round(sy*100)/100,
+               sample: parts.slice(0,4).map(function(p){ return { x: Math.round(p.x*100)/100, y: Math.round(p.y*100)/100 }; }) };
+    };
+  })();
+
+  /* ---------- case study data ---------- */
+  var CASES = %%CASES_JSON%%;
+
+  /* ---------- modal helpers ---------- */
+  var openSheet = null;
+  function openModal(id){
+    var s = document.getElementById(id);
+    if(!s) return;
+    if(openSheet && openSheet !== s) closeModal(openSheet);
+    s.classList.add('open');
+    s.setAttribute('aria-hidden','false');
+    document.body.classList.add('modal-open');
+    openSheet = s;
+    var focusEl = s.querySelector('.sheet-close');
+    if(focusEl) setTimeout(function(){ focusEl.focus({preventScroll:true}); }, 60);
+  }
+  function closeModal(s){
+    if(!s) return;
+    s.classList.remove('open');
+    s.setAttribute('aria-hidden','true');
+    if(openSheet === s) openSheet = null;
+    if(!document.querySelector('.sheet.open')) document.body.classList.remove('modal-open');
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.sheet'), function(s){
+    s.addEventListener('click', function(e){
+      if(e.target.closest('[data-close]')) closeModal(s);
+    });
+  });
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'Escape' && openSheet) closeModal(openSheet);
+  });
+
+  /* ---------- case modal ---------- */
+  var caseImg = document.getElementById('caseImg');
+  var caseBadge = document.getElementById('caseBadge');
+  var caseTag = document.getElementById('caseTag');
+  var caseTitle = document.getElementById('caseTitle');
+  var caseLead = document.getElementById('caseLead');
+  var casePoints = document.getElementById('casePoints');
+
+  function fillCase(i){
+    var c = CASES[i]; if(!c) return;
+    caseImg.src = c.img; caseImg.alt = c.title + ' 목업';
+    caseBadge.textContent = c.badge;
+    caseBadge.className = 'wc-badge ' + c.badgeCls;
+    caseTag.textContent = c.tag;
+    caseTitle.textContent = c.title;
+    caseLead.textContent = c.lead;
+    casePoints.innerHTML = '';
+    c.points.forEach(function(pt, k){
+      var li = document.createElement('li');
+      var no = document.createElement('span'); no.className = 'pt-no'; no.textContent = '0' + (k+1);
+      var p = document.createElement('p'); p.textContent = pt;
+      li.appendChild(no); li.appendChild(p); casePoints.appendChild(li);
+    });
+    var panel = document.querySelector('#caseSheet .sheet-panel');
+    if(panel) panel.scrollTop = 0;
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.work-card'), function(card){
+    function open(){ fillCase(parseInt(card.dataset.work, 10)); openModal('caseSheet'); }
+    card.addEventListener('click', open);
+    card.addEventListener('keydown', function(e){
+      if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); open(); }
+    });
+  });
+
+  /* ---------- QR modal ---------- */
+  Array.prototype.forEach.call(document.querySelectorAll('[data-open-qr]'), function(btn){
+    btn.addEventListener('click', function(){ openModal('qrSheet'); });
+  });
+
+  /* ---------- copy link ---------- */
+  var toast = document.getElementById('toast');
+  var toastTimer = null;
+  function showToast(msg){
+    toast.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toast.classList.remove('show'); }, 2200);
+  }
+  function copyText(text){
+    if(navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext){
+      return navigator.clipboard.writeText(text).then(function(){ return true; }, function(){ return legacyCopy(text); });
+    }
+    return Promise.resolve(legacyCopy(text));
+  }
+  function legacyCopy(text){
+    try{
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly','');
+      ta.style.position = 'fixed'; ta.style.top = '-1000px'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, ta.value.length);
+      var ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    }catch(err){ return false; }
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.js-copy'), function(btn){
+    btn.addEventListener('click', function(){
+      copyText(SITE).then(function(ok){
+        showToast(ok ? '링크가 복사되었습니다' : '주소창의 링크를 복사해 주세요');
+      });
+    });
+  });
+
+  /* ---------- 홈 화면 바로가기 설치(PWA) ---------- */
+  (function(){
+    var btns = document.querySelectorAll('.js-install');
+    if(!btns.length) return;
+    var deferredPrompt = null;
+    var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+    window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); deferredPrompt = e; });
+    window.addEventListener('appinstalled', function(){ deferredPrompt = null; showToast('홈 화면에 추가되었습니다'); });
+    Array.prototype.forEach.call(btns, function(btn){
+      btn.addEventListener('click', function(){
+        if(standalone){ showToast('이미 홈 화면에 설치되어 있습니다'); return; }
+        if(deferredPrompt){
+          deferredPrompt['prompt']();
+          var p = deferredPrompt; deferredPrompt = null;
+          if(p.userChoice && p.userChoice.then){
+            p.userChoice.then(function(c){ if(c && c.outcome === 'accepted') showToast('홈 화면에 추가되었습니다'); });
+          }
+        } else {
+          openModal('installSheet');
+        }
+      });
+    });
+  })();
+
+  /* ---------- 비밀글 문의 (이 기기에 localStorage 저장) ---------- */
+  (function(){
+    var KEY = '%%INQ_KEY%%';
+    var MASTER_PW = '2416';
+    var form = document.getElementById('inqForm');
+    if(!form) return;
+    var nameEl = document.getElementById('inqNameInput'), phoneEl = document.getElementById('inqPhoneInput'),
+        pwEl = document.getElementById('inqPwCreate'), contentEl = document.getElementById('inqContentInput'),
+        msgEl = document.getElementById('inqMsg'), listEl = document.getElementById('inqList');
+    var lockStep = document.getElementById('inqLockStep'), openStep = document.getElementById('inqOpenStep');
+    var sheetName = document.getElementById('inqSheetName'), sheetDate = document.getElementById('inqSheetDate'),
+        pwInput = document.getElementById('inqPwInput'), errEl = document.getElementById('inqErr'),
+        unlockBtn = document.getElementById('inqUnlockBtn');
+    var openName = document.getElementById('inqOpenName'), openDate = document.getElementById('inqOpenDate'),
+        openContent = document.getElementById('inqOpenContent'), openMeta = document.getElementById('inqOpenMeta');
+    var currentId = null;
+
+    function load(){
+      try { var raw = localStorage.getItem(KEY); var arr = raw ? JSON.parse(raw) : []; return Array.isArray(arr) ? arr : []; }
+      catch(e){ return []; }
+    }
+    function save(arr){ try { localStorage.setItem(KEY, JSON.stringify(arr)); } catch(e){} }
+    function pad(n){ return (n < 10 ? '0' : '') + n; }
+    function fmtDate(iso){
+      var d = iso ? new Date(iso) : new Date();
+      if(isNaN(d.getTime())) return '';
+      return d.getFullYear() + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate());
+    }
+    function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+    function render(){
+      var arr = load();
+      listEl.innerHTML = '';
+      if(!arr.length){
+        var empty = document.createElement('li'); empty.className = 'inq-empty';
+        empty.textContent = '아직 등록된 상담 문의가 없습니다. 첫 문의를 남겨 보세요.';
+        listEl.appendChild(empty); return;
+      }
+      arr.slice().sort(function(a, b){ return String(b.createdAt || '').localeCompare(String(a.createdAt || '')); }).forEach(function(it){
+        var li = document.createElement('li');
+        var btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'inq-item'; btn.dataset.id = it.id;
+        btn.innerHTML = '<span class="inq-item-t">🔒 ' + esc(it.name) + '님의 상담 문의입니다</span><span class="inq-item-d">' + esc(fmtDate(it.createdAt)) + '</span>';
+        btn.addEventListener('click', function(){ askPassword(it.id); });
+        li.appendChild(btn); listEl.appendChild(li);
+      });
+    }
+    function findById(id){
+      var arr = load();
+      for(var i = 0; i < arr.length; i++){ if(arr[i].id === id) return arr[i]; }
+      return null;
+    }
+    function askPassword(id){
+      var it = findById(id); if(!it) return;
+      currentId = id;
+      sheetName.textContent = it.name;
+      sheetDate.textContent = fmtDate(it.createdAt) + ' 등록';
+      pwInput.value = ''; errEl.textContent = '';
+      lockStep.hidden = false; openStep.hidden = true;
+      openModal('inquirySheet');
+      setTimeout(function(){ try { pwInput.focus({preventScroll:true}); } catch(e){} }, 260);
+    }
+    function unlock(){
+      var it = findById(currentId);
+      if(!it){ errEl.textContent = '문의를 찾을 수 없습니다.'; return; }
+      var pw = String(pwInput.value || '').trim();
+      if(pw !== it.pw && pw !== MASTER_PW){ errEl.textContent = '비밀번호가 일치하지 않습니다.'; try { pwInput.focus(); } catch(e){} return; }
+      openName.textContent = it.name;
+      openDate.textContent = fmtDate(it.createdAt) + ' 등록';
+      openContent.textContent = it.content;
+      openMeta.textContent = '연락처: ' + it.phone + ' · ' + (pw === it.pw ? '작성자 비밀번호로 열람' : '관리자 비밀번호로 열람');
+      lockStep.hidden = true; openStep.hidden = false;
+    }
+    unlockBtn.addEventListener('click', unlock);
+    pwInput.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); unlock(); } });
+    [pwEl, pwInput].forEach(function(inp){
+      inp.addEventListener('input', function(){ inp.value = inp.value.replace(/[^0-9]/g, '').slice(0, 4); });
+    });
+    form.addEventListener('submit', function(e){
+      e.preventDefault();
+      var name = (nameEl.value || '').trim(), phone = (phoneEl.value || '').trim();
+      var pw = (pwEl.value || '').trim(), content = (contentEl.value || '').trim();
+      function fail(msg){ msgEl.className = 'inq-msg err'; msgEl.textContent = msg; }
+      if(!name){ fail('성함 또는 상호를 입력해 주세요.'); try { nameEl.focus(); } catch(e){} return; }
+      if(!phone){ fail('연락처를 입력해 주세요.'); try { phoneEl.focus(); } catch(e){} return; }
+      if(!/^[0-9]{4}$/.test(pw)){ fail('비밀번호는 숫자 4자리로 입력해 주세요.'); try { pwEl.focus(); } catch(e){} return; }
+      if(!content){ fail('문의 내용을 입력해 주세요.'); try { contentEl.focus(); } catch(e){} return; }
+      var arr = load();
+      arr.push({ id: 'inq_' + Date.now() + '_' + Math.floor(Math.random() * 900 + 100), name: name, phone: phone, pw: pw, content: content, createdAt: new Date().toISOString() });
+      save(arr);
+      try { form.reset(); } catch(e){}
+      msgEl.className = 'inq-msg'; msgEl.textContent = '🔒 비밀글이 등록되었습니다. 목록에서 비밀번호로 열어 볼 수 있습니다.';
+      render();
+    });
+    render();
+  })();
+
+})();
+`;
+  function partnerV3Page(c) {
+    var th = promoTheme(c.theme);
+    var base = baseDir();
+    var cases = PROMO_V3_CASES.map(function (x) {
+      return { img: base + 'assets/promo/' + x.img, badge: x.badge, badgeCls: x.badgeCls, tag: x.tag, title: x.title, lead: x.lead, points: x.points };
+    });
+    var cards = PROMO_V3_CASES.map(function (x, i) {
+      return '      <article class="work-card reveal" data-work="' + i + '" tabindex="0" role="button" aria-label="' + esc(x.aria) + '">\n' +
+        '        <div class="wc-media">\n' +
+        '          <img src="' + esc(base + 'assets/promo/' + x.img) + '" alt="' + esc(x.alt) + '" width="1280" height="800">\n' +
+        '          <span class="wc-badge ' + x.badgeCls + '">' + esc(x.badge) + '</span>\n' +
+        '          <span class="wc-tag">' + esc(x.tag) + '</span>\n' +
+        '        </div>\n' +
+        '        <div class="wc-body">\n' +
+        '          <div class="wc-head">\n' +
+        '            <h3>' + esc(x.title) + '</h3>\n' +
+        '            <span class="wc-arrow" aria-hidden="true">↗</span>\n' +
+        '          </div>\n' +
+        '          <p>' + esc(x.desc) + '</p>\n' +
+        '          <span class="wc-more">자세히 보기 <i>→</i></span>\n' +
+        '        </div>\n' +
+        '      </article>';
+    }).join('\n\n');
+    var tel = c.tel;
+    var brand = '<a class="brand" href="#top" aria-label="' + c.e_name + ' 홈">' + promoLogo(c) + '<span class="brand-name">' + c.e_name + '</span></a>';
+    var hbTel = tel ? '<a class="hb-tel" href="tel:' + esc(tel) + '">' + c.e_phone + '</a>' : '';
+    var qrTelBtn = tel ? '<a class="btn btn-gold" href="tel:' + esc(tel) + '">📞 전화 걸기</a>' : '';
+    var qrSheetCta = qrTelBtn;
+    var contactBlock = tel ? '<div class="contact-cta">\n      <a class="btn btn-gold" href="tel:' + esc(tel) + '">📞 전화 상담</a>\n      <a class="btn btn-ghost" href="sms:' + esc(tel) + '">💬 문자 문의</a>\n    </div>' : '';
+    var caseCta = tel ? '<a class="btn btn-gold" href="tel:' + esc(tel) + '">📞 프로젝트 문의</a>\n        <a class="btn btn-ghost" href="sms:' + esc(tel) + '">💬 문자 상담</a>' : '';
+    var footTel = tel ? '<span>| 문의 <a class="selectable" href="tel:' + esc(tel) + '">' + c.e_phone + '</a></span>' : '';
+    var bcPhone = c.phone ? '<div class="bc-phone"><a class="selectable" href="tel:' + esc(tel) + '">' + c.e_phone + '</a></div>' : '';
+    var bizInner = '<div class="bc-top"><span>마케팅 스튜디오</span><span class="bc-vip">골드 · 홀로그램</span></div>\n' +
+      '        <div class="bc-name">' + c.e_name + '</div>\n' +
+      '        <div class="bc-role">실전 마케팅 스튜디오</div>\n' +
+      '        <div class="bc-line"></div>\n' +
+      '        <div class="bc-qr">' + promoQrCanvas(c) + '</div>\n' +
+      (bcPhone ? '        ' + bcPhone + '\n' : '') +
+      '        <div class="bc-foot"><span>QR 스캔</span><span>광고 마케팅 · 원페이지 · 숏폼 · 블로그</span></div>';
+    var metaDesc = c.name + ' — 단골을 만드는 브랜드 경험. 광고 마케팅 · 원페이지 · 숏폼 · 블로그. 브랜드의 첫인상을 단골로 바꾸는 크리에이티브 스튜디오.' + (c.tagline ? ' · ' + c.tagline : '');
+    var script = PROMO_QR_JS + ';drawAllQR();' + PROMO_HASH_JS + PROMO_V3_SCRIPT
+      .replace('%%TONES%%', JSON.stringify(th.tones))
+      .replace('%%FX_LINK%%', String(th.fx_link))
+      .replace('%%FX_SPEED%%', String(th.fx_speed))
+      .replace('%%CASES_JSON%%', JSON.stringify(cases).replace(/</g, '\\u003c'))
+      .split('%%INQ_KEY%%').join(c.inq_key);
+    var tpl = PROMO_V3_TPL
+      .split('%%V3_CSS%%').join(PROMO_V3_CSS)
+      .split('%%THEME_CSS%%').join(promoV3ThemeCss(c.theme))
+      .split('%%SCRIPT%%').join(script);
+    var map = {
+      THEME_ID: th.id, THEME_COLOR: th.theme_color, META_DESC: esc(metaDesc),
+      TITLE: esc(c.name + ' | 실전 마케팅 스튜디오'), NAME: c.e_name, BRAND_HTML: brand,
+      HB_TEL: hbTel, WORK_CARDS: cards, QR_TEL_BTN: qrTelBtn, QR_SHEET_CTA: qrSheetCta,
+      BIZCARD_INNER: bizInner, CONTACT_CTA_BLOCK: contactBlock,
+      FOOT_BRAND: c.e_name + ' · 마케팅 스튜디오', FOOT_TEL: footTel, CASE_CTA: caseCta,
+      CASE_IMG0: base + 'assets/promo/work1.jpg'
+    };
+    for (var k in map) { if (Object.prototype.hasOwnProperty.call(map, k)) tpl = tpl.split('%%' + k + '%%').join(map[k]); }
+    return tpl;
+  }
+
   function partnerPage(ag) {
-    // 64번: 파트너 내 홈페이지도 고급형 단일 템플릿
-    return promoPageA(promoCtx(ag, true));
+    // 2026-12-20: 파트너 내 홈페이지는 나는단골이다 v3 단독 페이지와 같은 내용(상호·전화·QR·테마만 동적)
+    return partnerV3Page(promoCtx(ag, true));
   }
 
   /* --------------------------------------------------------- fetch 가로채기 */
