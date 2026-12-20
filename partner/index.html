@@ -918,7 +918,6 @@
         '<button type="button" class="row-info" data-action="row-toggle" data-key="' + key + '" aria-expanded="' + (exp ? 'true' : 'false') + '">' +
           '<span class="row-name">' + esc(a.name) + '</span>' +
           '<span class="row-line"><span class="dot ' + (on ? 'on' : 'off') + '">' + (on ? '운영 중' : '운영 정지') + '</span>' +
-            '<span class="badge-partner grade">' + esc(a.grade_label || ('등급 ' + (a.grade || 'B'))) + '</span>' +
             '<span class="sub">' + esc(a.region || '지역 미입력') + ' · 담당 ' + esc(a.manager || '-') + ' · 가맹점 ' + a.store_count + '곳</span></span>' +
         '</button>' +
         '<div class="row-btns">' +
@@ -929,7 +928,7 @@
           '<div class="meta-line">' + ICO.pin + '<span>' + esc(a.region || '지역 미입력') + ' · 담당 ' + esc(a.manager || '-') + (a.phone ? ' · ' + esc(a.phone) : '') + '</span></div>' +
           (a.memo ? '<div class="meta-line">' + ICO.agency + '<span>' + esc(a.memo) + '</span></div>' : '') +
           '<div class="meta-line">' + ICO.store + '<span>소속 가맹점 ' + a.store_count + '곳 · 운영 ' + a.active_store_count + '곳 · 내 홈페이지 ' + (a.sales_page_size > 0 ? '자동 생성됨' : '없음') + '</span></div>' +
-          '<div class="meta-line">' + ICO.key + '<span>파트너 아이디 · ' + esc(a.login_id || '-') + ' · 홍보 등급 ' + esc(a.grade_label || a.grade || 'B') + '</span></div>' +
+          '<div class="meta-line">' + ICO.key + '<span>파트너 아이디 · ' + esc(a.login_id || '-') + '</span></div>' +
           '<div class="meta-line">' + ICO.pin + '<span>기준 좌표 · ' + ((a.lat || a.lng) ? (Number(a.lat).toFixed(4) + ', ' + Number(a.lng).toFixed(4)) : '미설정 (라이더 반경 3km 매칭 불가)') + '</span></div>' +
           '<div class="meta-line">' + ICO.store + '<span>연결 도메인 · ' + esc(a.custom_domain || '미연결') + '</span></div>' +
           linkCopyRowHtml(partnerUrl(a.id), 'copy-link', ' data-url="' + esc(partnerUrl(a.id)) + '"') +
@@ -983,9 +982,9 @@
     return '<article class="row" data-row="' + key + '">' +
       '<div class="row-top">' +
         '<button type="button" class="row-info" data-action="row-toggle" data-key="' + key + '" aria-expanded="' + (exp ? 'true' : 'false') + '">' +
-          '<span class="row-name-line"><span class="row-name">' + esc(s.name) + '</span>' + partnerBadgeHtml(s) + (s.kind === 'promo' ? '<span class="badge-partner kind-promo">홍보형 ' + esc(s.grade || 'C') + '</span>' : '') + '</span>' +
+          '<span class="row-name-line"><span class="row-name">' + esc(s.name) + '</span>' + partnerBadgeHtml(s) + (s.kind === 'promo' ? '<span class="badge-partner kind-promo">홍보형</span>' : '') + '</span>' +
           '<span class="row-line"><span class="dot ' + st.cls + '">' + st.txt + '</span>' + expiryBadge(s) +
-            '<span class="sub">' + esc(s.industry || s.template_name) + ' · 담당 ' + esc(s.agency_name) + ' · ' + (s.kind === 'promo' ? ('홍보형 · ' + esc(s.grade_label || (s.grade || 'C'))) : ('메뉴 ' + s.menu_count + '개')) + '</span></span>' +
+            '<span class="sub">' + esc(s.industry || s.template_name) + ' · 담당 ' + esc(s.agency_name) + ' · ' + (s.kind === 'promo' ? '홍보형' : ('메뉴 ' + s.menu_count + '개')) + '</span></span>' +
         '</button>' +
         '<div class="row-btns">' +
           '<button type="button" class="btn sm soft" data-action="preview-store" data-id="' + s.id + '">홈페이지</button>' +
@@ -1138,7 +1137,7 @@
     }
     el.hidden = false;
     var cover = ag.cover_image || '', logo = ag.logo_image || '';
-    var th = themeInfo(ag.theme || 'blue');
+    var th = themeInfo(ag.theme || 'aurora');
     el.innerHTML =
       '<div class="decor-line">' +
         (cover ? '<div class="cover-thumb" id="pvCoverThumb"><img src="' + esc(cover) + '" alt="대표 사진"></div>' : '<div class="cover-thumb" id="pvCoverThumb">사진</div>') +
@@ -2274,21 +2273,14 @@
     );
   }
 
-  // ------------------------------------------------------------------ 파트너 배경 테마 프리셋 6종
-  // 파트너 내 홈페이지 배경 6종 — 배경 이미지(그라데이션+일러스트)와 문구가 함께 바뀐다.
+  // ------------------------------------------------------------------ 홍보형 배경·모션 테마 프리셋 5종 (68번)
+  // ① 골드·퍼플 오로라 ② 에메랄드·시안 네온 ③ 로즈골드·루비 프리즘 ④ 코발트·사파이어 ⑤ 샴페인·실버 모노크롬
   var PARTNER_THEMES = [
-    { id: 'blue', label: '딥블루', bg: 'linear-gradient(150deg,#0b1220 0%,#132242 60%,#0b1220 100%)',
-      headline: '가게 홈페이지 하나로,\n손님이 다시 찾아옵니다', lead: '동네 가게를 위한 모바일 홈페이지. 메뉴판·사진·매장 QR 주문판까지 한 번에 준비해 드립니다.' },
-    { id: 'emerald', label: '에메랄드', bg: 'linear-gradient(150deg,#04201c 0%,#0c4a3e 60%,#04201c 100%)',
-      headline: '동네 가게의 첫인상,\n홈페이지에서 시작됩니다', lead: '가게의 메뉴판·사진·매장 QR 주문까지 한 번에 준비해 드립니다. 오픈 후에도 직접 찾아가 도와드립니다.' },
-    { id: 'rose', label: '로즈코랄', bg: 'linear-gradient(150deg,#2a0a17 0%,#4c1028 60%,#2a0a17 100%)',
-      headline: '손님이 다시 찾아오는\n우리 가게 온라인 창구', lead: '사장님의 가게를 돋보이는 모바일 홈페이지로 만들어 드립니다. 메뉴·사진·QR 주문을 한 화면에 담아 드립니다.' },
-    { id: 'amber', label: '웜앰버', bg: 'linear-gradient(150deg,#2b1607 0%,#4a2410 60%,#2b1607 100%)',
-      headline: '작은 가게도\n제대로 알리면 달라집니다', lead: '가게를 찾는 손님의 눈에 들도록 모바일 홈페이지와 매장 QR 주문판을 준비해 드립니다. 쓰는 법까지 직접 안내합니다.' },
-    { id: 'charcoal', label: '모던차콜', bg: 'linear-gradient(150deg,#0f1115 0%,#262b34 60%,#0f1115 100%)',
-      headline: '복잡한 건 빼고,\n꼭 필요한 것만 담았습니다', lead: '가게에 꼭 필요한 메뉴판·연락처·QR 주문만 간결하게 담아 모바일 홈페이지를 만들어 드립니다.' },
-    { id: 'lavender', label: '라벤더', bg: 'linear-gradient(150deg,#1b1236 0%,#2e2060 60%,#1b1236 100%)',
-      headline: '오늘 문 열었어도\n손님은 온라인에서 먼저 찾습니다', lead: '가게가 먼저 검색되고 눈에 띄도록 모바일 홈페이지 제작과 QR 주문 세팅을 도와드립니다.' }
+    { id: 'aurora', label: '골드·퍼플 오로라', bg: 'linear-gradient(150deg,#06060a 0%,#241812 46%,#160b1e 100%)', accent: '#e8c57a', headline: '골드·퍼플 오로라', lead: '금빛과 보랏빛이 흐르는 프리미엄 홍보 홈페이지' },
+    { id: 'neon', label: '에메랄드·시안 네온', bg: 'linear-gradient(150deg,#04130f 0%,#083a30 46%,#04202a 100%)', accent: '#5eead4', headline: '에메랄드·시안 네온', lead: '에메랄드와 시안 빛이 반짝이는 네온 무드 홈페이지' },
+    { id: 'ruby', label: '로즈골드·루비 프리즘', bg: 'linear-gradient(150deg,#16060b 0%,#3a0f1e 46%,#2a1210 100%)', accent: '#ff9db4', headline: '로즈골드·루비 프리즘', lead: '로즈골드와 루비빛 프리즘이 번지는 홈페이지' },
+    { id: 'cobalt', label: '코발트·사파이어', bg: 'linear-gradient(150deg,#050b1c 0%,#0f2350 46%,#101a45 100%)', accent: '#8ab4ff', headline: '코발트·사파이어', lead: '깊은 코발트와 사파이어 빛의 홈페이지' },
+    { id: 'silver', label: '샴페인·실버 모노크롬', bg: 'linear-gradient(150deg,#0c0c0e 0%,#24242a 46%,#16161a 100%)', accent: '#e6dfd2', headline: '샴페인·실버 모노크롬', lead: '샴페인과 실버의 절제된 모노크롬 홈페이지' }
   ];
   function themeInfo(id){
     for (var i = 0; i < PARTNER_THEMES.length; i++) if (PARTNER_THEMES[i].id === id) return PARTNER_THEMES[i];
@@ -2301,7 +2293,7 @@
   function themePreviewHtml(id){
     var t = themeInfo(id);
     return '<div class="tp-hero" style="background:radial-gradient(300px 160px at 88% -10%,rgba(255,255,255,.22),transparent 62%),' + t.bg + '">' +
-      '<b>' + esc(t.headline).replace(/\n/g, '<br>') + '</b><span>' + esc(t.lead) + '</span></div>';
+      '<b style="color:' + t.accent + '">' + esc(t.headline) + '</b><span>' + esc(t.lead) + '</span></div>';
   }
 
   // ------------------------------------------------------------------ 날짜(구매·만료) 도우미
@@ -2548,7 +2540,7 @@
   function patchAgencyDecor(aid, payload, okMsg){
     if (state.busy) return Promise.resolve();
     state.busy = true;
-    // 파트너 화면에서 보내는 꾸미기·비번 변경 요청은 등급·좌표·도메인을 못 바꿈(본사 전용)
+    // 파트너 화면에서 보내는 꾸미기·비번 변경 요청은 좌표·도메인을 못 바꿈(본사 전용)
     if (state.role === 'partner' && payload && typeof payload === 'object') payload = Object.assign({ actor: 'partner' }, payload);
     return api('PATCH', 'api/agencies/' + aid, payload).then(function(){
       state.busy = false;
@@ -2577,7 +2569,7 @@
   }
 
   function openAgencyForm(agency){
-    var a = agency || { name: '', region: '', manager: '', phone: '', memo: '', lat: 0, lng: 0, grade: 'B', custom_domain: '' };
+    var a = agency || { name: '', region: '', manager: '', phone: '', memo: '', lat: 0, lng: 0, theme: 'aurora', custom_domain: '' };
     var parsedRegion = parseRegionText(a.region);
     var regionText = buildRegionText(parsedRegion.selected, parsedRegion.extra);
     var initMemo = (a.memo || '').trim() || defaultAgencyMemo(regionText);
@@ -2585,7 +2577,7 @@
     state.modal = {
       type: 'agency', id: agency ? agency.id : null, autoMemo: !(a.memo || '').trim(),
       regSido: initSido, regSel: parsedRegion.selected.slice(), regExtra: parsedRegion.extra.slice(),
-      cover: a.cover_image || '', logo: a.logo_image || '', theme: a.theme || 'blue'
+      cover: a.cover_image || '', logo: a.logo_image || '', theme: a.theme || 'aurora'
     };
     var agTheme = themeInfo(state.modal.theme);
     var agCover = state.modal.cover, agLogo = state.modal.logo;
@@ -2608,11 +2600,6 @@
             '</div>' +
             fieldHtml('ag-manager', '담당자', '<input id="ag-manager" name="manager" type="text" maxlength="40" autocomplete="off" placeholder="예: 김서산" value="' + esc(a.manager) + '">') +
             fieldHtml('ag-phone', '연락처', '<input id="ag-phone" name="phone" type="tel" inputmode="tel" maxlength="30" autocomplete="off" placeholder="예: 010-0000-0000" value="' + esc(a.phone) + '">') +
-            '<div class="field"><span class="field-label">홍보 등급 (본사 전용)</span>' +
-              '<span class="select-wrap"><select id="ag-grade" name="grade">' +
-                ['A', 'B', 'C'].map(function(g){ return '<option value="' + g + '"' + (((a.grade || 'B') === g) ? ' selected' : '') + '>' + g + ' · ' + ({A: '고급형', B: '중급형', C: '일반형'}[g]) + '</option>'; }).join('') +
-              '</select><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>' +
-              '<p class="split-hint">파트너 생성 시 기본 B · 중급형. 파트너·가맹점 화면에서는 변경할 수 없고 본사만 바꿉니다.</p></div>' +
             '<div class="grid2">' +
               fieldHtml('ag-lat', '기준 위도', '<input id="ag-lat" name="lat" type="number" step="0.000001" inputmode="decimal" autocomplete="off" placeholder="예: 37.5665" value="' + ((a.lat || a.lng) ? Number(a.lat) : '') + '">') +
               fieldHtml('ag-lng', '기준 경도', '<input id="ag-lng" name="lng" type="number" step="0.000001" inputmode="decimal" autocomplete="off" placeholder="예: 126.9780" value="' + ((a.lat || a.lng) ? Number(a.lng) : '') + '">') +
@@ -2691,14 +2678,14 @@
       agency_id: state.role === 'partner' ? state.agencyId : null,
       purchased_at: todayIso(), expires_at: addOneYearIso(todayIso()),
       custom_domain: '', sale_price: 0, domain_cost: 0, billing_memo: '',
-      biz_owner: '', biz_number: '', kind: 'order', grade: 'C'
+      biz_owner: '', biz_number: '', kind: 'order', theme: 'aurora'
     };
     if (!s.template || !tpls.some(function(t){ return t.id === s.template; })) s.template = tpls.length ? tpls[0].id : 'korean';
     var tplObj = null;
     for (var i = 0; i < tpls.length; i++) if (tpls[i].id === s.template) tplObj = tpls[i];
     var catId = tplObj ? tplObj.category : (cats.length ? cats[0].id : 'food');
     var autoInd = !s.industry || (tplObj && s.industry === tplObj.name);
-    state.modal = { type: 'store', id: store ? store.id : null, cat: catId, autoInd: autoInd, cover: s.cover_image || '' };
+    state.modal = { type: 'store', id: store ? store.id : null, cat: catId, autoInd: autoInd, cover: s.cover_image || '', theme: themeInfo(s.theme || 'aurora').id };
 
     var catBtns = cats.map(function(c){
       var on = c.id === catId;
@@ -2724,24 +2711,19 @@
     }
 
     var curKind = s.kind === 'promo' ? 'promo' : 'order';
-    var curGrade = (s.grade || 'C').toUpperCase();
     var kindField = '<div class="field"><span class="field-label">가맹점 유형</span>' +
       '<div class="seg kind-seg" role="tablist" aria-label="가맹점 유형">' +
         '<button type="button" class="kind-btn' + (curKind === 'order' ? ' on' : '') + '" data-action="pick-kind" data-kind="order" role="tab" aria-selected="' + (curKind === 'order' ? 'true' : 'false') + '">주문형</button>' +
         '<button type="button" class="kind-btn' + (curKind === 'promo' ? ' on' : '') + '" data-action="pick-kind" data-kind="promo" role="tab" aria-selected="' + (curKind === 'promo' ? 'true' : 'false') + '">홍보형</button>' +
       '</div>' +
       '<input type="hidden" name="kind" id="st-kind" value="' + curKind + '">' +
-      '<p class="split-hint" id="kindHint">' + (curKind === 'promo' ? '홍보형 · 장바구니·결제·배송요청 없이 등급 홍보 홈페이지만 보여 줍니다.' : '주문형 · 배달·예약·출장·라이더 배차까지 기존 주문 홈페이지.') + '</p></div>';
-    var gradeField;
-    if (state.role === 'hq') {
-      gradeField = '<div class="field" id="st-gradeField"><span class="field-label">홍보 등급 (본사 전용)</span>' +
-        '<span class="select-wrap"><select id="st-grade" name="grade">' +
-          ['A', 'B', 'C'].map(function(g){ return '<option value="' + g + '"' + (curGrade === g ? ' selected' : '') + '>' + g + ' · ' + ({A: '고급형', B: '중급형', C: '일반형'}[g]) + '</option>'; }).join('') +
-        '</select><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>' +
-        '<p class="split-hint">A · 고급형(풀 모션) / B · 중급형(스크롤 리빌·갤러리) / C · 일반형(심플). 홍보형일 때 적용됩니다.</p></div>';
-    } else {
-      gradeField = '<div class="field"><span class="field-label">홍보 등급</span><div class="readonly-box"><span>' + esc(s.grade_label || ('C · 일반형')) + '</span><small>본사 전용 · 파트너 생성 시 기본 C · 일반형</small></div></div>';
-    }
+      '<p class="split-hint" id="kindHint">' + (curKind === 'promo' ? '홍보형 · 장바구니·결제·배송요청 없이 고급형 홍보 홈페이지만 보여 줍니다.' : '주문형 · 배달·예약·출장·라이더 배차까지 기존 주문 홈페이지.') + '</p></div>';
+    var stTheme = themeInfo(s.theme || 'aurora');
+    var themeField = '<div class="field" id="st-themeField"><span class="field-label">홍보형 배경 테마 (5종)</span>' +
+      '<div class="theme-row"><span class="theme-now" id="stThemeName">배경: ' + esc(stTheme.label) + '</span>' +
+      '<button type="button" class="btn sm soft" data-action="cycle-store-theme" id="stThemeCycle">↻ 배경 새로고침</button></div>' +
+      '<div class="theme-preview" id="stThemePreview">' + themePreviewHtml(stTheme.id) + '</div>' +
+      '<p class="split-hint">배경 새로고침을 누르면 골드·퍼플 오로라 → 에메랄드·시안 네온 → 로즈골드·루비 프리즘 → 코발트·사파이어 → 샴페인·실버 모노크롬 순서로 바뀝니다. 홍보형에 적용됩니다.</p></div>';
 
     openOverlay(
       '<div class="overlay">' +
@@ -2750,7 +2732,7 @@
             '<button type="button" class="icon-btn" data-action="close-modal" aria-label="닫기">' + ICO.close + '</button></div>' +
           '<div class="sheet-body">' +
             fieldHtml('st-name', '가맹점 이름', '<input id="st-name" name="name" type="text" maxlength="80" autocomplete="off" placeholder="예: 너구리대피소" value="' + esc(s.name) + '">', true) +
-            kindField + gradeField +
+            kindField + themeField +
             '<div class="field"><span class="field-label">업종 템플릿 (30종) <em>*</em></span>' +
               '<div class="split-pick">' +
                 '<div class="split-col split-cat"><div class="split-head">업태</div><div class="cat-list" role="tablist" aria-label="업태">' + catBtns + '</div></div>' +
@@ -3409,7 +3391,7 @@
         kbtns[ki].setAttribute('aria-selected', kon ? 'true' : 'false');
       }
       var khint = $('kindHint');
-      if (khint) khint.textContent = kd === 'promo' ? '홍보형 · 장바구니·결제·배송요청 없이 등급 홍보 홈페이지만 보여 줍니다.' : '주문형 · 배달·예약·출장·라이더 배차까지 기존 주문 홈페이지.';
+      if (khint) khint.textContent = kd === 'promo' ? '홍보형 · 장바구니·결제·배송요청 없이 고급형 홍보 홈페이지만 보여 줍니다.' : '주문형 · 배달·예약·출장·라이더 배차까지 기존 주문 홈페이지.';
     } else if (action === 'geo-locate-agency') {
       var gbtn = el;
       if (!navigator.geolocation) { toast('이 브라우저에서는 현재 위치를 찾을 수 없습니다.'); return; }
@@ -3503,7 +3485,7 @@
         refreshAgencyRegionPicker();
       }
     } else if (action === 'pick-agency-theme') {
-      if (state.modal && state.modal.type === 'agency') updateAgencyModalThemeDom(el.getAttribute('data-theme') || 'blue');
+      if (state.modal && state.modal.type === 'agency') updateAgencyModalThemeDom(el.getAttribute('data-theme') || 'aurora');
     } else if (action === 'cycle-agency-theme') {
       if (state.modal && state.modal.type === 'agency') updateAgencyModalThemeDom(nextThemeId(state.modal.theme));
     } else if (action === 'form-remove-agency-cover') {
@@ -3526,11 +3508,20 @@
             var rm2 = $('ag-logoRemove'); if (rm2) rm2.hidden = true;
           } });
       }
+    } else if (action === 'cycle-store-theme') {
+      if (state.modal && state.modal.type === 'store') {
+        var snid = nextThemeId(state.modal.theme || 'aurora');
+        state.modal.theme = snid;
+        var snm = $('stThemeName');
+        if (snm) snm.textContent = '배경: ' + themeInfo(snid).label;
+        var spv = $('stThemePreview');
+        if (spv) spv.innerHTML = themePreviewHtml(snid);
+      }
     } else if (action === 'cycle-partner-theme') {
       var agc = currentAgency();
       if (agc){
-        var nid = nextThemeId(agc.theme || 'blue');
-        patchAgencyDecor(agc.id, { theme: nid }, '배경을 “' + themeInfo(nid).label + '”으로 바꿨습니다. 배경 이미지와 문구가 함께 바뀝니다.');
+        var nid = nextThemeId(agc.theme || 'aurora');
+        patchAgencyDecor(agc.id, { theme: nid }, '배경을 “' + themeInfo(nid).label + '”으로 바꿨습니다. 배경과 모션이 함께 바뀝니다.');
         updatePartnerThemeLabel(nid);
       }
     } else if (action === 'remove-partner-cover') {
@@ -3763,13 +3754,12 @@
           manager: String(fd.get('manager') || '').trim(),
           phone: String(fd.get('phone') || '').trim(),
           memo: String(fd.get('memo') || '').trim(),
-          grade: String(fd.get('grade') || 'B').toUpperCase(),
           lat: String(fd.get('lat') || '').trim(),
           lng: String(fd.get('lng') || '').trim(),
           custom_domain: String(fd.get('custom_domain') || '').trim(),
           cover_image: (state.modal && state.modal.cover) || '',
           logo_image: (state.modal && state.modal.logo) || '',
-          theme: (state.modal && state.modal.theme) || 'blue'
+          theme: (state.modal && state.modal.theme) || 'aurora'
         };
         if (agPw) payloadA.password = agPw;
         var btnA = form.querySelector('#submitBtn');
@@ -3826,10 +3816,10 @@
           description: String(fd.get('description') || '').trim(),
           hours: String(fd.get('hours') || '').trim(),
           price_note: String(fd.get('price_note') || '').trim(),
+          theme: (state.modal && state.modal.theme) || 'aurora',
           cover_image: state.modal && state.modal.cover !== undefined ? state.modal.cover : ''
         };
         if (stPw) payloadS.owner_pin = stPw;
-        if (state.role === 'hq') payloadS.grade = String(fd.get('grade') || 'C').toUpperCase();
         if (state.role === 'partner') payloadS.actor_agency_id = state.agencyId;
         else { var av = String(fd.get('agency_id') || ''); payloadS.agency_id = av ? Number(av) : null; }
         var btnS = form.querySelector('#submitBtn');
