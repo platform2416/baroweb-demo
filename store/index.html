@@ -435,11 +435,11 @@
   .decor-line .file-btn{flex:none;padding:0 10px;font-size:12.5px;min-height:44px}
   .decor-line .btn{flex:none;min-height:44px;padding:0 9px}
   .decor-line .file-btn svg{width:15px;height:15px}
-  .theme-preview{border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#0b1220;margin-top:8px}
+  .theme-preview{border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#0b1220;margin-top:8px;padding:10px;display:flex;justify-content:center}
   .theme-preview .tp-hero{padding:18px 14px;color:#fff;background-size:cover;background-position:center}
   .theme-preview .tp-hero b{display:block;font-size:16px;font-weight:900;line-height:1.3}
   .theme-preview .tp-hero span{display:block;margin-top:6px;font-size:12px;color:#cbd5e1;line-height:1.55}
-  .theme-preview iframe{display:block;width:100%;height:300px;border:0;background:#fff}
+  .theme-preview iframe{display:block;width:100%;max-width:390px;height:560px;margin:0 auto;border:0;border-radius:12px;background:#0b1220}
   .settings-sec{border-top:1px solid var(--line);padding-top:12px;margin-top:14px}
   .settings-sec:first-child{border-top:0;padding-top:0;margin-top:0}
   .settings-sec h4{margin:0 0 8px;font-size:14.5px;font-weight:800;letter-spacing:-.01em}
@@ -452,6 +452,12 @@
   .reg-details[open]{padding-bottom:10px}
   .reg-details .split-hint{padding:0 2px}
   .tag.dispatch{background:var(--amber-soft);color:#fcd34d}
+  /* ---- 69번: 로그인 정보 저장 · 지문인증(WebAuthn) ---- */
+  .save-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .chk-row{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer;min-height:32px}
+  .chk-row input{width:18px;height:18px;accent-color:#3b82f6;margin:0}
+  .link-mini{border:0;background:transparent;padding:4px 2px;font-size:12px;font-weight:800;color:#93c5fd;text-decoration:underline;cursor:pointer;min-height:32px}
+  .save-hint{margin:4px 0 0;font-size:11.5px;color:var(--faint);line-height:1.5}
   .tag.assigned{background:var(--green-soft);color:#86efac}
 </style>
 </head>
@@ -459,6 +465,7 @@
 <main class="wrap" id="app">
   <section id="hqView">
     <div id="hqGate"></div>
+    <div id="hqDefaultBanner"></div>
     <div class="hq-tabbar" id="hqTabbar" hidden>
       <div class="seg hq-tabs" role="tablist" aria-label="본사 관리 목록" id="hqTabs">
         <button type="button" role="tab" id="hqTabPartners" data-action="hq-tab" data-tab="partners">파트너</button>
@@ -467,7 +474,8 @@
       </div>
       <div class="hq-tabbar-row">
         <button type="button" class="btn sm soft" data-action="hq-domain" id="hqDomainBtn">도메인 설정</button>
-        <button type="button" class="btn sm soft" data-action="open-pw-modal" data-kind="hq" id="hqPwBtn">비밀번호 변경</button>
+        <button type="button" class="btn sm soft" data-action="open-pw-modal" data-kind="hq" id="hqPwBtn">계정 변경</button>
+        <button type="button" class="btn sm soft" data-action="wa-register" data-kind="hq" id="hqWaBtn" hidden>👆 지문인증 등록</button>
         <button type="button" class="btn sm soft" data-action="hq-logout" id="hqLogoutBtn">로그아웃</button>
       </div>
     </div>
@@ -516,6 +524,7 @@
         <button type="button" class="btn sm soft" data-action="copy-partner-link" id="partnerCopyBtn">링크 복사</button>
         <button type="button" class="btn sm soft" data-action="preview-partner" id="partnerPreviewBtn">내 홈페이지 보기</button>
         <button type="button" class="btn sm soft" data-action="open-pw-modal" data-kind="partner" id="partnerPwBtn">비밀번호 변경</button>
+        <button type="button" class="btn sm soft" data-action="wa-register" data-kind="partner" id="partnerWaBtn" hidden>👆 지문인증</button>
         <button type="button" class="btn sm soft" data-action="partner-logout" id="partnerLogoutBtn">로그아웃</button>
       </div>
       <div id="partnerBanner"></div>
@@ -608,6 +617,7 @@
 
   var state = {
     data: null,
+    security: null,
     role: 'hq',
     hqTab: 'partners',
     hqAuthed: false,
@@ -669,7 +679,7 @@
     } catch (e) {}
   }
   function hasLoginInputs(){
-    var ids = ['hqPin', 'partnerId', 'partnerPin', 'ownerId', 'ownerPin'];
+    var ids = ['hqId', 'hqPin', 'partnerId', 'partnerPin', 'ownerId', 'ownerPin'];
     for (var i = 0; i < ids.length; i++) {
       var el = $(ids[i]);
       if (el && el.value) return true;
@@ -754,6 +764,85 @@
     try { return localStorage.getItem(partnerAuthKey(id)) === '1'; } catch (e) { return false; }
   }
 
+  // 69번: 로그인 정보 저장 (역할별 키 분리 — 로그아웃해도 남고, 다음에 화면을 열면 자동으로 채워진다)
+  function savedLoginKey(kind){ return kind === 'hq' ? 'op_saved_hq' : (kind === 'partner' ? 'op_saved_partner' : 'op_saved_owner'); }
+  function getSavedLogin(kind){
+    try {
+      var raw = localStorage.getItem(savedLoginKey(kind));
+      if (!raw) return null;
+      var d = JSON.parse(raw);
+      if (d && typeof d.id === 'string' && typeof d.pw === 'string' && d.id) return d;
+    } catch (e) {}
+    return null;
+  }
+  function setSavedLogin(kind, id, pw){
+    try {
+      if (id && pw) localStorage.setItem(savedLoginKey(kind), JSON.stringify({ id: String(id), pw: String(pw) }));
+      else localStorage.removeItem(savedLoginKey(kind));
+    } catch (e) {}
+  }
+  function clearSavedLogin(kind){
+    try { localStorage.removeItem(savedLoginKey(kind)); } catch (e) {}
+  }
+  function rememberLogin(kind, id, pw){
+    var chk = $(kind + 'SaveChk');
+    if (chk && chk.checked) setSavedLogin(kind, id, pw);
+    else clearSavedLogin(kind);
+  }
+  function loadSecurity(){
+    return api('GET', 'api/security').then(function(sec){
+      state.security = sec || null;
+      return state.security;
+    }).catch(function(){ return null; });
+  }
+  // ---- 지문인증(WebAuthn) — https(보안 컨텍스트)에서만 동작, http 면 버튼을 숨기고 아이디·비번 로그인으로 그대로 쓴다.
+  function waSupported(){
+    return !!(window.isSecureContext && navigator.credentials && window.PublicKeyCredential);
+  }
+  function waFlag(kind){
+    var s = state.security || {};
+    return !!(kind === 'hq' ? s.webauthn_hq : (kind === 'partner' ? s.webauthn_partner : s.webauthn_owner));
+  }
+  function waB64FromBuf(buf){
+    var bytes = new Uint8Array(buf), s = '';
+    for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function waBufFromB64(str){
+    var s = String(str || '').replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    var bin = atob(s), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function waRp(){
+    var h = location.hostname || '';
+    if (!h || /^[\d.]+$/.test(h) || h.indexOf(':') >= 0) return { name: 'Station' };
+    return { id: h, name: 'Station' };
+  }
+  function waContext(kind){
+    if (kind === 'partner') {
+      var ag = currentAgency();
+      return { agency_id: ag ? ag.id : null, name: ag ? ag.name : '파트너' };
+    }
+    if (kind === 'owner') {
+      var s = currentStore();
+      return { store_id: s ? s.id : null, name: s ? s.name : '사장님' };
+    }
+    return { name: '본사' };
+  }
+  function saveRowHtml(kind, hasSaved){
+    return '<div class="save-row">' +
+      '<label class="chk-row"><input type="checkbox" id="' + kind + 'SaveChk" checked><span>로그인 정보 저장</span></label>' +
+      (hasSaved ? '<button type="button" class="link-mini" data-action="clear-saved" data-kind="' + kind + '">저장된 정보 지우기</button>' : '') +
+    '</div>' +
+    (hasSaved ? '<p class="save-hint">저장된 아이디·비밀번호를 채워 두었어요.</p>' : '');
+  }
+  function waLoginBtnHtml(kind, label){
+    if (!(waSupported() && waFlag(kind))) return '';
+    return '<div class="actions"><button type="button" class="btn soft" data-action="wa-login" data-kind="' + kind + '">👆 ' + label + '</button></div>';
+  }
+
   // 앱 밖(라이더 등)에서 열 주소 — 시연(정적)에서는 view.html 로 연결
   function guestUrl(id){
     if (window.BW_DEMO_URL) return window.BW_DEMO_URL(id);
@@ -762,6 +851,11 @@
   function partnerUrl(id){
     if (window.BW_DEMO_PARTNER_URL) return window.BW_DEMO_PARTNER_URL(id);
     return location.origin + '/p/' + id;
+  }
+  // 역할별 화면 앱 주소 (서버: /partner/ · /store/ · 데모: 각 폴더)
+  function roleAppUrl(role){
+    if (window.BW_DEMO_ROLE_URL) return window.BW_DEMO_ROLE_URL(role);
+    return location.origin + '/' + role + '/';
   }
   function pwWrap(id, control){
     return '<div class="pw-wrap">' + control +
@@ -833,6 +927,23 @@
     }
     $('hqTabbar').hidden = !authed;
     $('hqTabs').hidden = !authed;
+    var bn = $('hqDefaultBanner');
+    if (bn) {
+      var sec = state.security || {};
+      var defaultPw = !!(sec && sec['hq_pin' + '_is_default']);
+      bn.innerHTML = (authed && defaultPw)
+        ? '<div class="banner warn">' + ICO.warn +
+          '<div>아직 기본 비밀번호를 쓰고 있어요. <button type="button" class="link-mini" data-action="open-pw-modal" data-kind="hq">계정 변경</button>으로 영문·숫자 비밀번호로 바꿔 주세요.</div></div>'
+        : '';
+    }
+    var wb = $('hqWaBtn');
+    if (wb) {
+      wb.hidden = !waSupported();
+      var wreg = waFlag('hq');
+      wb.textContent = wreg ? '👆 지문인증 해제' : '👆 지문인증 등록';
+      wb.setAttribute('data-action', wreg ? 'wa-unregister' : 'wa-register');
+      wb.setAttribute('data-kind', 'hq');
+    }
     if (!authed) {
       $('hqPartnersPane').hidden = true;
       $('hqStoresPane').hidden = true;
@@ -845,10 +956,17 @@
   }
 
   function hqGateHtml(){
+    var sv = getSavedLogin('hq');
+    var defId = sv ? sv.id : ((state.security && state.security.hq_login_id) || 'hq');
+    var defPw = sv ? sv.pw : '';
     return '<div class="gate">' +
       '<h2>본사 로그인</h2>' +
+      '<div class="field"><label for="hqId">본사 아이디</label>' +
+        '<input id="hqId" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="20" placeholder="본사 아이디" value="' + esc(defId) + '"></div>' +
       '<div class="field"><label for="hqPin">본사 비밀번호</label>' +
-        pwWrap('hqPin', '<input id="hqPin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="본사 비밀번호">') + '</div>' +
+        pwWrap('hqPin', '<input id="hqPin" type="password" autocomplete="off" maxlength="20" placeholder="본사 비밀번호" value="' + esc(defPw) + '">') + '</div>' +
+      saveRowHtml('hq', !!sv) +
+      waLoginBtnHtml('hq', '지문으로 로그인') +
       '<p class="form-err" id="hqGateErr" role="alert" hidden></p>' +
       '<div class="actions">' +
         '<button type="button" class="btn primary" data-action="hq-login">' + ICO.key + '본사 로그인</button>' +
@@ -1166,12 +1284,15 @@
   }
 
   function partnerGateHtml(){
+    var sv = getSavedLogin('partner');
     return '<div class="gate">' +
       '<h2>파트너 로그인</h2>' +
       '<div class="field"><label for="partnerId">파트너 아이디</label>' +
-        '<input id="partnerId" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="20" placeholder="아이디" value="' + esc(draftGet(DRAFT_PARTNER_KEY)) + '"></div>' +
+        '<input id="partnerId" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="20" placeholder="아이디" value="' + esc(sv ? sv.id : draftGet(DRAFT_PARTNER_KEY)) + '"></div>' +
       '<div class="field"><label for="partnerPin">비밀번호</label>' +
-        pwWrap('partnerPin', '<input id="partnerPin" type="password" autocomplete="off" maxlength="20" placeholder="비밀번호">') + '</div>' +
+        pwWrap('partnerPin', '<input id="partnerPin" type="password" autocomplete="off" maxlength="20" placeholder="비밀번호" value="' + esc(sv ? sv.pw : '') + '">') + '</div>' +
+      saveRowHtml('partner', !!sv) +
+      waLoginBtnHtml('partner', '지문으로 로그인') +
       '<p class="form-err" id="partnerGateErr" role="alert" hidden></p>' +
       '<div class="actions">' +
         '<button type="button" class="btn primary" data-action="partner-login">' + ICO.key + '로그인</button>' +
@@ -1202,6 +1323,14 @@
     $('partnerLink').textContent = partnerUrl(ag.id);
     pvBtn.setAttribute('data-id', ag.id);
     pvBtn.disabled = false;
+    var pwb = $('partnerWaBtn');
+    if (pwb) {
+      pwb.hidden = !waSupported();
+      var preg = waFlag('partner');
+      pwb.textContent = preg ? '👆 지문인증 해제' : '👆 지문인증';
+      pwb.setAttribute('data-action', preg ? 'wa-unregister' : 'wa-register');
+      pwb.setAttribute('data-kind', 'partner');
+    }
     banner.innerHTML = locked
       ? '<div class="banner warn">' + ICO.warn +
         '<div>파트너 운영이 일시 중지되었습니다. 소속 가맹점 홈페이지·주문·점주 화면도 모두 “운영 일시 중지”로 바뀝니다.</div></div>'
@@ -1221,12 +1350,15 @@
 
   // ------------------------------------------------------------------ owner view
   function gateHtml(){
+    var sv = getSavedLogin('owner');
     return '<div class="gate">' +
       '<h2>사장님 로그인</h2>' +
       '<div class="field"><label for="ownerId">사장님 아이디</label>' +
-        '<input id="ownerId" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="20" placeholder="아이디" value="' + esc(draftGet(DRAFT_OWNER_KEY)) + '"></div>' +
+        '<input id="ownerId" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="20" placeholder="아이디" value="' + esc(sv ? sv.id : draftGet(DRAFT_OWNER_KEY)) + '"></div>' +
       '<div class="field"><label for="ownerPin">비밀번호</label>' +
-        pwWrap('ownerPin', '<input id="ownerPin" type="password" autocomplete="off" maxlength="20" placeholder="비밀번호">') + '</div>' +
+        pwWrap('ownerPin', '<input id="ownerPin" type="password" autocomplete="off" maxlength="20" placeholder="비밀번호" value="' + esc(sv ? sv.pw : '') + '">') + '</div>' +
+      saveRowHtml('owner', !!sv) +
+      waLoginBtnHtml('owner', '지문으로 로그인') +
       '<p class="form-err" id="gateErr" role="alert" hidden></p>' +
       '<div class="actions">' +
         '<button type="button" class="btn primary" data-action="owner-login">' + ICO.key + '로그인</button>' +
@@ -1326,6 +1458,9 @@
       '<div class="settings-sec"><h4 id="bizSetTitle">배달비·반경 설정</h4><p class="sec-sub" id="bizSetSub"></p><div id="bizSetBody"></div></div>' +
       '<div class="settings-sec"><h4>계정</h4><div class="row-btns">' +
         '<button type="button" class="btn sm soft" data-action="open-pw-modal" data-kind="owner" id="ownerPwBtn">비밀번호 변경</button>' +
+        (waSupported()
+          ? '<button type="button" class="btn sm soft" data-action="' + (waFlag('owner') ? 'wa-unregister' : 'wa-register') + '" data-kind="owner" id="ownerWaBtn">' + (waFlag('owner') ? '👆 지문인증 해제' : '👆 지문인증 등록') + '</button>'
+          : '') +
         '<button type="button" class="btn sm danger" data-action="owner-logout" id="ownerLogoutBtn">로그아웃</button>' +
       '</div></div>';
     if (d) { renderDecor(d); renderBizSettings(d, s); }
@@ -1804,6 +1939,7 @@
       }
       state.owner.authed = true;
       setOwnerAuthed(st.id, true);
+      rememberLogin('owner', loginId.toLowerCase(), password);
       draftSet(DRAFT_OWNER_KEY, '');
       state.owner.detail = st;
       saveSession();
@@ -1825,16 +1961,20 @@
   }
 
   // ------------------------------------------------------------------ 본사·파트너·사장님 로그인
-  function hqLogin(pin){
+  function hqLogin(){
     var errEl = $('hqGateErr');
     function showErr(msg){ if (errEl) { errEl.textContent = msg; errEl.hidden = false; } }
     if (errEl) { errEl.hidden = true; errEl.textContent = ''; }
-    if (!pin) { showErr('본사 비밀번호를 입력해 주세요.'); var inp = $('hqPin'); if (inp) inp.focus(); return; }
-    api('POST', 'api/hq/login', { pin: pin }).then(function(){
+    var loginId = (($('hqId') && $('hqId').value) || '').trim().toLowerCase();
+    var password = (($('hqPin') && $('hqPin').value) || '').trim();
+    if (!loginId) { showErr('본사 아이디를 입력해 주세요.'); var i0 = $('hqId'); if (i0) i0.focus(); return; }
+    if (!password) { showErr('본사 비밀번호를 입력해 주세요.'); var inp = $('hqPin'); if (inp) inp.focus(); return; }
+    api('POST', 'api/hq/login', { login_id: loginId, password: password }).then(function(){
+      rememberLogin('hq', loginId, password);
       setHqAuthed(true);
       render();
       toast('본사 화면에 들어왔습니다.');
-    }).catch(function(e){ showErr(e.message || '본사 비밀번호가 맞지 않습니다.'); });
+    }).catch(function(e){ showErr(e.message || '본사 아이디 또는 비밀번호가 맞지 않습니다.'); });
   }
 
   function partnerLogin(){
@@ -1847,6 +1987,7 @@
     if (!password) { showErr('비밀번호를 입력해 주세요.'); var i2 = $('partnerPin'); if (i2) i2.focus(); return; }
     api('POST', 'api/partner-login', { login_id: loginId, password: password }).then(function(res){
       if (!res || !res.agency_id) { showErr('파트너 아이디 또는 비밀번호가 맞지 않습니다.'); return; }
+      rememberLogin('partner', loginId.toLowerCase(), password);
       state.agencyId = res.agency_id;
       setPartnerAuthed(res.agency_id, true);
       draftSet(DRAFT_PARTNER_KEY, '');
@@ -1856,10 +1997,151 @@
     }).catch(function(e){ showErr(e.message || '파트너 아이디 또는 비밀번호가 맞지 않습니다.'); });
   }
 
+  // ---- 69번: 지문인증(WebAuthn) 등록·해제·로그인
+  function openWaModal(kind, mode){
+    kind = (kind === 'partner' || kind === 'owner') ? kind : 'hq';
+    mode = mode === 'unregister' ? 'unregister' : 'register';
+    if (!waSupported()) { toast('지문인증은 https 주소에서만 사용할 수 있습니다.'); return; }
+    var labels = { hq: '본사', partner: '파트너', owner: '사장님' };
+    state.modal = { type: 'wa', kind: kind, mode: mode };
+    openOverlay(
+      '<div class="overlay">' +
+        '<form class="sheet" id="waForm" novalidate>' +
+          '<div class="sheet-head"><h3>지문인증 ' + (mode === 'register' ? '등록' : '해제') + ' · ' + labels[kind] + '</h3>' +
+            '<button type="button" class="icon-btn" data-action="close-modal" aria-label="닫기">' + ICO.close + '</button></div>' +
+          '<div class="sheet-body">' +
+            '<p class="split-hint">' + (mode === 'register'
+              ? '이 기기의 지문·얼굴·화면 잠금으로 로그인할 수 있게 등록합니다. 지금 쓰는 비밀번호를 한 번 확인해 주세요.'
+              : '이 기기에 등록한 지문인증을 해제합니다. 지금 쓰는 비밀번호를 한 번 확인해 주세요.') + '</p>' +
+            '<div class="field"><label for="waCur">현재 비밀번호</label>' +
+              pwWrap('waCur', '<input id="waCur" type="password" autocomplete="off" maxlength="20" placeholder="현재 비밀번호">') + '</div>' +
+            '<p class="split-hint">지문인증은 https 주소에서만 동작하며, 접속 주소(trycloudflare 주소 등)가 바뀌면 다시 등록해야 합니다.</p>' +
+            '<p class="form-err" id="waErr" role="alert" hidden></p>' +
+          '</div>' +
+          '<div class="sheet-foot">' +
+            '<button type="button" class="btn soft" data-action="close-modal">취소</button>' +
+            '<button type="submit" class="btn primary" id="waSubmitBtn">' + (mode === 'register' ? '지문인증 등록' : '지문인증 해제') + '</button>' +
+          '</div>' +
+        '</form>' +
+      '</div>');
+  }
+
+  function submitWaForm(form){
+    var m = state.modal;
+    if (!m || m.type !== 'wa') return;
+    var errEl = form.querySelector('#waErr');
+    function showErr(msg){ if (errEl) { errEl.textContent = msg; errEl.hidden = false; } }
+    if (errEl) { errEl.hidden = true; errEl.textContent = ''; }
+    var pw = form.querySelector('#waCur') ? form.querySelector('#waCur').value.trim() : '';
+    if (!pw) { showErr('현재 비밀번호를 입력해 주세요.'); return; }
+    var kind = m.kind, mode = m.mode;
+    var ctx = waContext(kind);
+    var btn = form.querySelector('#waSubmitBtn');
+    if (btn) btn.disabled = true;
+    var req;
+    if (mode === 'unregister') {
+      var body = { password: pw };
+      if (kind === 'partner') body.agency_id = ctx.agency_id;
+      if (kind === 'owner') body.store_id = ctx.store_id;
+      req = api('POST', 'api/webauthn/' + kind + '/unregister', body).then(function(){
+        toast('지문인증을 해제했습니다.');
+      });
+    } else {
+      req = api('POST', 'api/webauthn/' + kind + '/options', Object.assign({ purpose: 'register', password: pw }, ctx)).then(function(opt){
+        var uid = new Uint8Array(16);
+        if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(uid);
+        var publicKey = {
+          challenge: waBufFromB64(opt.challenge),
+          rp: waRp(),
+          user: { id: uid, name: (kind + '-' + (ctx.name || kind)), displayName: 'Station ' + (ctx.name || kind) },
+          pubKeyCredParams: [{ alg: -7, type: 'public-key' }, { alg: -257, type: 'public-key' }],
+          authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' },
+          timeout: 60000,
+          attestation: 'none'
+        };
+        return navigator.credentials.create({ publicKey: publicKey }).then(function(cred){
+          if (!cred || !cred.id) throw new Error('지문인증 기기를 만들지 못했습니다.');
+          return api('POST', 'api/webauthn/' + kind + '/register', Object.assign({
+            password: pw, challenge: opt.challenge, credential_id: cred.id, label: ctx.name || kind
+          }, ctx));
+        });
+      }).then(function(){
+        toast('지문인증을 등록했습니다.');
+      });
+    }
+    req.then(function(){
+      closeModal();
+      return loadSecurity().then(function(){
+        return refresh().then(function(){ render(); });
+      });
+    }).catch(function(e){
+      if (btn) btn.disabled = false;
+      var msg = (e && e.name === 'NotAllowedError')
+        ? '지문인증이 취소되었거나 제한 시간이 지났습니다. 다시 시도해 주세요.'
+        : (e && e.message ? e.message : '지문인증을 처리하지 못했습니다.');
+      showErr(msg);
+    });
+  }
+
+  function waLogin(kind){
+    kind = (kind === 'partner' || kind === 'owner') ? kind : 'hq';
+    if (!waSupported()) { toast('지문인증은 https 주소에서만 사용할 수 있습니다.'); return; }
+    var errEl = $(kind === 'hq' ? 'hqGateErr' : (kind === 'partner' ? 'partnerGateErr' : 'gateErr'));
+    function showErr(msg){ if (errEl) { errEl.textContent = msg; errEl.hidden = false; } }
+    if (errEl) { errEl.hidden = true; errEl.textContent = ''; }
+    api('POST', 'api/webauthn/' + kind + '/options', { purpose: 'login' }).then(function(opt){
+      var publicKey = {
+        challenge: waBufFromB64(opt.challenge),
+        userVerification: 'required',
+        timeout: 60000
+      };
+      var allow = (opt.allow_credentials || []).map(function(credId){
+        return { type: 'public-key', id: waBufFromB64(credId) };
+      });
+      if (allow.length) publicKey.allowCredentials = allow;
+      var rp = waRp();
+      if (rp.id) publicKey.rpId = rp.id;
+      return navigator.credentials.get({ publicKey: publicKey }).then(function(cred){
+        if (!cred || !cred.id) throw new Error('지문인증을 확인하지 못했습니다.');
+        return api('POST', 'api/webauthn/' + kind + '/login', { challenge: opt.challenge, credential_id: cred.id });
+      });
+    }).then(function(res){
+      if (kind === 'hq') {
+        setHqAuthed(true);
+        render();
+        toast('본사 화면에 들어왔습니다.');
+      } else if (kind === 'partner') {
+        if (!res || !res.agency_id) { showErr('파트너 지문인증을 확인하지 못했습니다.'); return; }
+        state.agencyId = res.agency_id;
+        setPartnerAuthed(res.agency_id, true);
+        saveSession();
+        render();
+        toast('파트너 화면에 들어왔습니다.');
+      } else {
+        var st = res && res.store;
+        if (!st || !st.id) { showErr('사장님 지문인증을 확인하지 못했습니다.'); return; }
+        if (state.storeId !== st.id) { resetOwnerState(); state.storeId = st.id; }
+        state.owner.authed = true;
+        setOwnerAuthed(st.id, true);
+        state.owner.detail = st;
+        saveSession();
+        render();
+        startOwner(st.id);
+        toast('사장님 화면에 들어왔습니다.');
+      }
+    }).catch(function(e){
+      var msg = (e && e.name === 'NotAllowedError')
+        ? '지문인증이 취소되었거나 제한 시간이 지났습니다. 다시 시도해 주세요.'
+        : (e && e.message ? e.message : '지문인증을 확인하지 못했습니다. 다시 시도해 주세요.');
+      showErr(msg);
+    });
+  }
+
   // ------------------------------------------------------------------ 비밀번호 변경 모달 (역할별 공용 1개)
   function openPwModal(kind){
     kind = (kind === 'partner' || kind === 'owner') ? kind : 'hq';
-    var titles = { hq: '본사 비밀번호 변경', partner: '파트너 비밀번호 변경', owner: '사장님 비밀번호 변경' };
+    var titles = { hq: '본사 계정 변경', partner: '파트너 비밀번호 변경', owner: '사장님 비밀번호 변경' };
+    var curHqId = (state.security && state.security.hq_login_id) || (getSavedLogin('hq') && getSavedLogin('hq').id) || 'hq';
     state.modal = { type: 'pw', kind: kind };
     openOverlay(
       '<div class="overlay">' +
@@ -1867,12 +2149,19 @@
           '<div class="sheet-head"><h3>' + titles[kind] + '</h3>' +
             '<button type="button" class="icon-btn" data-action="close-modal" aria-label="닫기">' + ICO.close + '</button></div>' +
           '<div class="sheet-body">' +
+            (kind === 'hq'
+              ? '<div class="field"><label for="pwHqId">본사 아이디 (3~20자 영문·숫자·_)</label>' +
+                  '<input id="pwHqId" type="text" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="본사 아이디" value="' + esc(curHqId) + '"></div>'
+              : '') +
             (kind !== 'owner'
               ? '<div class="field"><label for="pwCur">현재 비밀번호</label>' +
                   pwWrap('pwCur', '<input id="pwCur" type="password" autocomplete="off" maxlength="20" placeholder="현재 비밀번호">') + '</div>'
               : '') +
-            '<div class="field"><label for="pwNew">새 비밀번호 (4~20자)</label>' +
-              pwWrap('pwNew', '<input id="pwNew" type="password" autocomplete="off" maxlength="20" placeholder="새 비밀번호 (공백 없이 4~20자)">') + '</div>' +
+            (kind === 'hq'
+              ? '<div class="field"><label for="pwNew">새 비밀번호 (영문+숫자 4~20자, 바꿀 때만 입력)</label>' +
+                  pwWrap('pwNew', '<input id="pwNew" type="password" autocomplete="off" maxlength="20" placeholder="새 비밀번호 (영문·숫자 섞어 4~20자)">') + '</div>'
+              : '<div class="field"><label for="pwNew">새 비밀번호 (4~20자)</label>' +
+                  pwWrap('pwNew', '<input id="pwNew" type="password" autocomplete="off" maxlength="20" placeholder="새 비밀번호 (공백 없이 4~20자)">') + '</div>') +
             '<p class="form-err" id="pwErr" role="alert" hidden></p>' +
           '</div>' +
           '<div class="sheet-foot">' +
@@ -1892,15 +2181,27 @@
     if (errEl) { errEl.hidden = true; errEl.textContent = ''; }
     var cur = form.querySelector('#pwCur') ? form.querySelector('#pwCur').value.trim() : '';
     var next = form.querySelector('#pwNew') ? form.querySelector('#pwNew').value.trim() : '';
-    if (m.kind !== 'owner' && !cur) {
-      showErr(m.kind === 'hq' ? '현재 본사 비밀번호를 입력해 주세요.' : '현재 파트너 비밀번호를 입력해 주세요.');
-      return;
+    var hqIdVal = form.querySelector('#pwHqId') ? form.querySelector('#pwHqId').value.trim().toLowerCase() : '';
+    if (m.kind === 'hq') {
+      if (!/^[a-z0-9_]{3,20}$/.test(hqIdVal)) { showErr('본사 아이디는 영문 소문자·숫자·밑줄(_) 3~20자로 입력해 주세요.'); return; }
+      if (!cur) { showErr('현재 본사 비밀번호를 입력해 주세요.'); return; }
+      if (next && !/^(?=.*[A-Za-z])(?=.*\d)[A-Za-z0-9]{4,20}$/.test(next)) { showErr('새 본사 비밀번호는 영문·숫자를 섞어 공백 없이 4~20자로 입력해 주세요.'); return; }
+    } else {
+      if (m.kind !== 'owner' && !cur) {
+        showErr(m.kind === 'partner' ? '현재 파트너 비밀번호를 입력해 주세요.' : '현재 비밀번호를 입력해 주세요.');
+        return;
+      }
+      if (!/^\S{4,20}$/.test(next)) { showErr('새 비밀번호는 공백 없이 4~20자로 입력해 주세요.'); return; }
     }
-    if (!/^\S{4,20}$/.test(next)) { showErr('새 비밀번호는 공백 없이 4~20자로 입력해 주세요.'); return; }
     var btn = form.querySelector('#pwSubmitBtn');
     var req;
     if (m.kind === 'hq') {
-      req = api('POST', 'api/hq/pin', { current_pin: cur, new_pin: next });
+      var hqBody = { current_password: cur, login_id: hqIdVal };
+      if (next) hqBody.new_password = next;
+      req = api('POST', 'api/hq/account', hqBody).then(function(){
+        var svh = getSavedLogin('hq');
+        if (svh) setSavedLogin('hq', hqIdVal, next || svh.pw);
+      });
     } else if (m.kind === 'partner') {
       var ag = currentAgency();
       if (!ag) { showErr('파트너 정보를 확인할 수 없습니다.'); return; }
@@ -1914,7 +2215,8 @@
     req.then(function(){
       var kind = m.kind;
       closeModal();
-      toast(kind === 'hq' ? '본사 비밀번호를 변경했습니다.' : (kind === 'partner' ? '파트너 비밀번호를 변경했습니다.' : '사장님 비밀번호를 변경했습니다.'));
+      toast(kind === 'hq' ? '본사 계정을 변경했습니다.' : (kind === 'partner' ? '파트너 비밀번호를 변경했습니다.' : '사장님 비밀번호를 변경했습니다.'));
+      if (kind === 'hq') return loadSecurity().then(function(){ return refresh(); });
       return refresh();
     }).catch(function(e){
       if (btn) btn.disabled = false;
@@ -1951,8 +2253,15 @@
     opts = opts || {};
     var isPartner = opts.kind === 'partner';
     var title = isPartner ? '파트너 계정이 발급되었습니다' : '사장님 계정이 발급되었습니다';
+    var appUrl = roleAppUrl(isPartner ? 'partner' : 'store');
+    var homeUrl = isPartner
+      ? (opts.agencyId !== null && opts.agencyId !== undefined ? partnerUrl(opts.agencyId) : '')
+      : (opts.storeId !== null && opts.storeId !== undefined ? guestUrl(opts.storeId) : '');
     var copyText = '[Station] ' + opts.name + (isPartner ? ' 파트너 계정' : ' 사장님 계정') +
-      '\n아이디: ' + opts.loginId + '\n비밀번호: ' + opts.password;
+      '\n아이디: ' + opts.loginId + '\n비밀번호: ' + opts.password +
+      '\n\n' + (isPartner ? '파트너 화면' : '사장님 화면') + ': ' + appUrl +
+      (homeUrl ? '\n' + (isPartner ? '홈페이지' : '가게 홈페이지') + '(바로가기 앱 설치): ' + homeUrl : '') +
+      '\n폰에서 링크를 열고 [바로가기 설치]를 누르면 홈 화면에 앱처럼 설치됩니다.';
     state.modal = { type: 'account', kind: opts.kind, onConfirm: opts.onConfirm || null, copyText: copyText };
     openOverlay(
       '<div class="overlay">' +
@@ -1988,7 +2297,7 @@
           setPartnerAuthed(ag.id, false);
           toast(ag.name + '의 파트너 비밀번호를 재발급했습니다.');
           return refresh().then(function(){
-            openAccountModal({ kind: 'partner', name: ag.name,
+            openAccountModal({ kind: 'partner', name: ag.name, agencyId: ag.id,
               loginId: (res && res.login_id) || ag.login_id || '',
               password: (res && res.password) || '' });
           });
@@ -2008,7 +2317,7 @@
           if (state.storeId === s.id) { state.owner.authed = false; state.owner.detail = null; }
           toast(s.name + '의 사장님 비밀번호를 재발급했습니다.');
           return refresh().then(function(){
-            openAccountModal({ kind: 'owner', name: s.name,
+            openAccountModal({ kind: 'owner', name: s.name, storeId: s.id,
               loginId: (res && res.login_id) || s.owner_id || '',
               password: (res && res.password) || '' });
           });
@@ -3343,7 +3652,22 @@
     } else if (action === 'reload-settle') {
       loadSettlement(true);
     } else if (action === 'hq-login') {
-      hqLogin(($('hqPin') && $('hqPin').value || '').trim());
+      hqLogin();
+    } else if (action === 'clear-saved') {
+      var ck = el.getAttribute('data-kind') || 'hq';
+      clearSavedLogin(ck);
+      var cidEl = $(ck === 'hq' ? 'hqId' : (ck === 'partner' ? 'partnerId' : 'ownerId'));
+      var cpwEl = $(ck === 'hq' ? 'hqPin' : (ck === 'partner' ? 'partnerPin' : 'ownerPin'));
+      if (cidEl) cidEl.value = '';
+      if (cpwEl) cpwEl.value = '';
+      el.hidden = true;
+      toast('저장된 로그인 정보를 지켰습니다.');
+    } else if (action === 'wa-login') {
+      waLogin(el.getAttribute('data-kind'));
+    } else if (action === 'wa-register') {
+      openWaModal(el.getAttribute('data-kind'), 'register');
+    } else if (action === 'wa-unregister') {
+      openWaModal(el.getAttribute('data-kind'), 'unregister');
     } else if (action === 'partner-login') {
       partnerLogin();
     } else if (action === 'reset-partner-pw') {
@@ -3711,6 +4035,11 @@
       submitPwForm(form);
       return;
     }
+    if (form.id === 'waForm') {
+      e.preventDefault();
+      submitWaForm(form);
+      return;
+    }
     if (form.id === 'hqDomainForm') {
       e.preventDefault();
       var domInp = form.querySelector('#hqDomainInput');
@@ -3771,7 +4100,7 @@
             if (!isEditA && res && res.credentials && res.agency) {
               var newAg = res.agency;
               var credAg = res.credentials;
-              openAccountModal({ kind: 'partner', name: newAg.name,
+              openAccountModal({ kind: 'partner', name: newAg.name, agencyId: newAg.id,
                 loginId: credAg.login_id, password: credAg.password,
                 onConfirm: function(){ if (newAg && newAg.id) return openPartnerPreview(newAg); } });
               return;
@@ -3831,7 +4160,7 @@
             if (!isEditS && res && res.credentials && res.store) {
               var newSt = res.store;
               var credSt = res.credentials;
-              openAccountModal({ kind: 'owner', name: newSt.name,
+              openAccountModal({ kind: 'owner', name: newSt.name, storeId: newSt.id,
                 loginId: credSt.login_id, password: credSt.password,
                 onConfirm: function(){ if (newSt) return openPreview(newSt); } });
               return;
@@ -3890,9 +4219,13 @@
       e.preventDefault();
       ownerLogin();
     }
-    if (e.key === 'Enter' && e.target && e.target.id === 'hqPin') {
+    if (e.key === 'Enter' && e.target && (e.target.id === 'hqPin' || e.target.id === 'hqId')) {
       e.preventDefault();
-      hqLogin(String(e.target.value || '').trim());
+      hqLogin();
+    }
+    if (e.key === 'Enter' && e.target && e.target.id === 'waCur') {
+      e.preventDefault();
+      if (e.target.form) submitWaForm(e.target.form);
     }
     if (e.key === 'Enter' && e.target && (e.target.id === 'partnerPin' || e.target.id === 'partnerId')) {
       e.preventDefault();
@@ -3952,15 +4285,17 @@
     if (qAid) state.agencyId = qAid;
     var qSid = Number(qs.sid);
     if (qSid) state.storeId = qSid;
-    refresh().then(function(){
-      if (state.role === 'store') {
-        var s = currentStore();
-        if (s && isOwnerAuthed(s.id) && s.effective_status === 'active') {
-          state.owner.authed = true;
-          loadOwnerDetail(s.id);
-          startOwner(s.id);
+    loadSecurity().then(function(){
+      refresh().then(function(){
+        if (state.role === 'store') {
+          var s = currentStore();
+          if (s && isOwnerAuthed(s.id) && s.effective_status === 'active') {
+            state.owner.authed = true;
+            loadOwnerDetail(s.id);
+            startOwner(s.id);
+          }
         }
-      }
+      });
     });
     document.addEventListener('visibilitychange', function(){
       if (document.hidden) return;
@@ -3976,3 +4311,5 @@
 </script>
 </body>
 </html>
+
+<!-- station-mini-app-check -->

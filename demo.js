@@ -159,6 +159,34 @@
 
   function validLoginId(v) { return /^[a-z0-9][a-z0-9_.-]{2,19}$/.test(str(v).toLowerCase()); }
   function validPassword(v) { return /^[^\s]{4,20}$/.test(str(v)); }
+  /* ---- 69번: 본사 아이디·영문숫자 비번 + 지문인증(WebAuthn) ---- */
+  function hqLoginId() { return String((DB.settings && DB.settings.hq_login_id) || 'hq').toLowerCase(); }
+  function hqPassword() { return String((DB.settings && (DB.settings.hq_password || DB.settings.hq_pin)) || '0000'); }
+  function validHqPassword(v) { return /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z0-9]{4,20}$/.test(str(v)); }
+  function validHqId(v) { return /^[a-z0-9_]{3,20}$/.test(str(v).toLowerCase()); }
+  function hqSetPassword(pw) { DB.settings.hq_password = pw; DB.settings.hq_pin = pw; saveDb(); }
+  function waCredKey(role, oid) { return role === 'hq' ? 'wa_cred_hq' : (role === 'partner' ? 'wa_cred_pt_' + oid : 'wa_cred_st_' + oid); }
+  function waPendKey(role, oid) { return role === 'hq' ? 'wa_pend_hq' : (role === 'partner' ? 'wa_pend_pt_' + oid : 'wa_pend_st_' + oid); }
+  function waLoad(key) { try { var d = JSON.parse(DB.settings[key] || 'null'); return d && typeof d === 'object' ? d : null; } catch (e) { return null; } }
+  function waSave(key, data) { DB.settings[key] = JSON.stringify(data); saveDb(); }
+  function waRecords(role) {
+    var out = [], k;
+    if (role === 'hq') { var d = waLoad('wa_cred_hq'); return d && d.credential_id ? [['wa_cred_hq', d]] : []; }
+    var prefix = role === 'partner' ? 'wa_cred_pt_' : 'wa_cred_st_';
+    for (k in DB.settings) {
+      if (k.indexOf(prefix) !== 0) continue;
+      var r = waLoad(k);
+      if (r && r.credential_id) out.push([k, r]);
+    }
+    return out;
+  }
+  function waNewChallenge() {
+    var a = new Uint8Array(24), i, s = '';
+    if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(a);
+    else for (i = 0; i < a.length; i++) a[i] = randInt(256);
+    for (i = 0; i < a.length; i++) s += String.fromCharCode(a[i]);
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
   function loginIdTaken(field, id, exclude) {
     var lid = str(id).toLowerCase(), i;
     var list = field === 'login_id' ? DB.agencies : DB.stores;
@@ -228,6 +256,8 @@
     if (!Array.isArray(DB.riders)) DB.riders = [];
     if (!DB.settings) DB.settings = { hq_pin: '0000' };
     if (DB.settings.hq_domain === undefined) DB.settings.hq_domain = '';
+    if (!DB.settings.hq_password) DB.settings.hq_password = DB.settings.hq_pin || '0000';
+    if (!DB.settings.hq_login_id) DB.settings.hq_login_id = 'hq';
     if (!DB.seq) DB.seq = { agency: 1, store: 0, order: 0, rider: 0 };
     if (DB.seq.rider === undefined) DB.seq.rider = 0;
     for (i = 0; i < DB.agencies.length; i++) {
@@ -527,20 +557,127 @@
     if (path === 'api/load' && method === 'GET') return ok(loadPayload());
     if (path === 'api/settlement' && method === 'GET') return ok(settlementPayload());
     if (path === 'api/security' && method === 'GET') {
-      return ok({ ok: true, hq_pin_is_default: (DB.settings.hq_pin || '0000') === '0000', default_pin_length: 4 });
+      var waSec = { hq: waRecords('hq').length > 0, partner: waRecords('partner').length > 0, owner: waRecords('owner').length > 0 };
+      return ok({ ok: true, hq_pin_is_default: hqPassword() === '0000', hq_login_id: hqLoginId(),
+                  hq_id_is_default: hqLoginId() === 'hq', default_pin_length: 4,
+                  webauthn: waSec, webauthn_hq: waSec.hq, webauthn_partner: waSec.partner, webauthn_owner: waSec.owner });
     }
     if (path === 'api/hq/login' && method === 'POST') {
-      if (str(body.pin) && str(body.pin) === (DB.settings.hq_pin || '0000')) return ok({ ok: true });
-      return { status: 200, data: { ok: false, wrong_pin: true, message: '본사 비밀번호가 맞지 않습니다.' } };
+      var hpin = str(body.pin), hlid = str(body.login_id).toLowerCase(), hpw = str(body.password);
+      if (hpin) {
+        if (hpin === hqPassword()) return ok({ ok: true, hq_login_id: hqLoginId() });
+        return { status: 200, data: { ok: false, wrong_pin: true, message: '본사 비밀번호가 맞지 않습니다.' } };
+      }
+      if (!hlid || !hpw) return { status: 200, data: { ok: false, wrong_pin: true, message: '본사 아이디와 비밀번호를 입력해 주세요.' } };
+      if (hlid === hqLoginId() && hpw === hqPassword()) return ok({ ok: true, hq_login_id: hqLoginId() });
+      return { status: 200, data: { ok: false, wrong_pin: true, message: '본사 아이디 또는 비밀번호가 맞지 않습니다.' } };
+    }
+    if (path === 'api/hq/account' && method === 'POST') {
+      var acur = str('current_password' in body ? body.current_password : body.current_pin);
+      if (!acur || acur !== hqPassword()) return { status: 200, data: { ok: false, wrong_pin: true, message: '현재 본사 비밀번호가 맞지 않습니다.' } };
+      var hasId = 'login_id' in body, nid = str(body.login_id).toLowerCase();
+      var npw = str('new_password' in body ? body.new_password : body.new_pin);
+      if (hasId && !validHqId(nid)) return fail('본사 아이디는 영문 소문자·숫자·밑줄(_) 3~20자로 입력해 주세요.', 400);
+      if (npw && !validHqPassword(npw)) return fail('새 본사 비밀번호는 영문·숫자를 섞어 공백 없이 4~20자로 입력해 주세요.', 400);
+      if (!hasId && !npw) return fail('바꿀 아이디나 새 비밀번호를 입력해 주세요.', 400);
+      if (hasId) DB.settings.hq_login_id = nid;
+      if (npw) { DB.settings.hq_password = npw; DB.settings.hq_pin = npw; }
+      saveDb();
+      return ok({ ok: true, hq_login_id: hqLoginId(), hq_pin_is_default: hqPassword() === '0000', hq_id_is_default: hqLoginId() === 'hq' });
     }
     if (path === 'api/hq/pin' && method === 'POST') {
-      var np = str(body.new_pin);
-      if (!/^\d{4,6}$/.test(np) && !validPassword(np)) return fail('새 본사 비밀번호는 공백 없이 4~20자로 입력해 주세요.', 400);
-      if (str(body.current_pin) !== (DB.settings.hq_pin || '0000')) {
+      var np = str('new_pin' in body ? body.new_pin : body.new_password);
+      if (!validHqPassword(np)) return fail('새 본사 비밀번호는 영문·숫자를 섞어 공백 없이 4~20자로 입력해 주세요.', 400);
+      if (str('current_pin' in body ? body.current_pin : body.current_password) !== hqPassword()) {
         return { status: 200, data: { ok: false, wrong_pin: true, message: '현재 본사 비밀번호가 맞지 않습니다.' } };
       }
-      DB.settings.hq_pin = np; saveDb();
-      return ok({ ok: true, hq_pin_is_default: np === '0000' });
+      DB.settings.hq_password = np; DB.settings.hq_pin = np; saveDb();
+      return ok({ ok: true, hq_pin_is_default: np === '0000', hq_login_id: hqLoginId() });
+    }
+    if ((m = /^api\/webauthn\/(hq|partner|owner)\/(options|register|login|unregister)$/.exec(path)) && method === 'POST') {
+      var wrole = m[1], wact = m[2];
+      var wpurpose = str(body.purpose) || 'register';
+      var wloginOnly = (wact === 'login') || (wact === 'options' && wpurpose === 'login');
+      var woid = null, wpassReal = '', wloginId = '';
+      if (wrole === 'hq') {
+        wpassReal = hqPassword(); wloginId = hqLoginId();
+      } else if (wrole === 'partner') {
+        var wag = body.agency_id ? findAgency(Number(body.agency_id)) : null;
+        if (!wag && !wloginOnly) return fail('파트너를 찾을 수 없습니다.', 404);
+        if (wag) { woid = wag.id; wpassReal = str(wag.partner_pin); wloginId = str(wag.login_id); }
+      } else {
+        var wst = body.store_id ? findStore(Number(body.store_id)) : null;
+        if (!wst && !wloginOnly) return fail('가맹점을 찾을 수 없습니다.', 404);
+        if (wst) { woid = wst.id; wpassReal = str(wst.owner_pin); wloginId = str(wst.owner_id); }
+      }
+      if (wact === 'options') {
+        if (wpurpose === 'login') {
+          var wrecs = waRecords(wrole);
+          if (wrole !== 'hq' && woid !== null) {
+            var wk0 = waCredKey(wrole, woid);
+            wrecs = wrecs.filter(function (x) { return x[0] === wk0; });
+            if (!wrecs.length) wrecs = waRecords(wrole);
+          }
+          if (!wrecs.length) return fail('등록된 지문인증이 없습니다. 먼저 지문인증을 등록해 주세요.', 404);
+          var wch = waNewChallenge(), wexp = Date.now() + 300000, wallow = [];
+          for (var wi = 0; wi < wrecs.length; wi++) {
+            wrecs[wi][1].challenge = wch; wrecs[wi][1].challenge_exp = wexp; waSave(wrecs[wi][0], wrecs[wi][1]);
+            if (wrecs[wi][1].credential_id) wallow.push(wrecs[wi][1].credential_id);
+          }
+          return ok({ ok: true, challenge: wch, role: wrole, allow_credentials: wallow });
+        }
+        var wpw = str(body.password);
+        if (!wpw || wpw !== wpassReal) return { status: 200, data: { ok: false, wrong_pin: true, message: '현재 비밀번호가 맞지 않습니다.' } };
+        var rch = waNewChallenge();
+        waSave(waPendKey(wrole, woid), { challenge: rch, challenge_exp: Date.now() + 300000 });
+        return ok({ ok: true, challenge: rch, role: wrole });
+      }
+      if (wact === 'register') {
+        var rpw = str(body.password);
+        if (!rpw || rpw !== wpassReal) return { status: 200, data: { ok: false, wrong_pin: true, message: '현재 비밀번호가 맞지 않습니다.' } };
+        var rch2 = str(body.challenge), pend = waLoad(waPendKey(wrole, woid));
+        if (!rch2 || !pend || pend.challenge !== rch2 || Number(pend.challenge_exp || 0) < Date.now()) return fail('지문인증 요청이 만료되었습니다. 다시 시도해 주세요.', 400);
+        var cid = str(body.credential_id);
+        if (!cid || cid.length > 1024) return fail('지문인증 기기 정보가 올바르지 않습니다.', 400);
+        waSave(waCredKey(wrole, woid), { credential_id: cid, label: str(body.label).slice(0, 60) || wloginId || wrole, role: wrole, owner_id: woid, created_at: nowStr(), challenge: '', challenge_exp: 0 });
+        DB.settings[waPendKey(wrole, woid)] = ''; saveDb();
+        return ok({ ok: true, registered: true, role: wrole });
+      }
+      if (wact === 'login') {
+        var lch = str(body.challenge), lcid = str(body.credential_id);
+        if (!lch || !lcid) return { status: 200, data: { ok: false, wrong_pin: true, message: '지문인증 정보가 올바르지 않습니다.' } };
+        var lrecs = waRecords(wrole), mk = null, md = null;
+        for (var li = 0; li < lrecs.length; li++) {
+          if (lrecs[li][1].credential_id === lcid && lrecs[li][1].challenge === lch && Number(lrecs[li][1].challenge_exp || 0) >= Date.now()) {
+            mk = lrecs[li][0]; md = lrecs[li][1]; break;
+          }
+        }
+        if (!md) return { status: 200, data: { ok: false, wrong_pin: true, message: '지문인증이 맞지 않거나 만료되었습니다. 다시 시도해 주세요.' } };
+        md.challenge = ''; md.challenge_exp = 0; waSave(mk, md);
+        if (wrole === 'hq') return ok({ ok: true, hq_login_id: wloginId });
+        var mid = md.owner_id !== null && md.owner_id !== undefined ? md.owner_id : woid;
+        if (wrole === 'partner') {
+          var prow = findAgency(Number(mid));
+          if (!prow) return fail('파트너를 찾을 수 없습니다.', 404);
+          if (prow.status === 'paused') return fail('운영이 일시 중지된 파트너는 파트너 화면에 들어갈 수 없습니다.', 409, { paused: true });
+          var pT = 0, pA = 0;
+          for (var pi2 = 0; pi2 < DB.stores.length; pi2++) {
+            if (DB.stores[pi2].agency_id !== prow.id) continue;
+            pT++; if (prow.status === 'active' && DB.stores[pi2].status !== 'paused') pA++;
+          }
+          return ok({ ok: true, agency_id: prow.id, agency: agencyPublic(prow, pT, pA), via_webauthn: true });
+        }
+        var srow = findStore(Number(mid));
+        if (!srow) return fail('가맹점을 찾을 수 없습니다.', 404);
+        var srAg = srow.agency_id ? findAgency(srow.agency_id) : null;
+        var srEff = effective(srow, srAg);
+        if (srEff[0] === 'paused') return fail('운영이 일시 중지된 가맹점은 사장님 화면에 들어갈 수 없습니다.', 409, { paused: true, paused_by: srEff[1] });
+        return ok({ ok: true, store: storeDetail(srow), via_webauthn: true });
+      }
+      var upw = str(body.password);
+      if (!upw || upw !== wpassReal) return { status: 200, data: { ok: false, wrong_pin: true, message: '현재 비밀번호가 맞지 않습니다.' } };
+      DB.settings[waCredKey(wrole, woid)] = ''; DB.settings[waPendKey(wrole, woid)] = ''; saveDb();
+      return ok({ ok: true, registered: false, role: wrole });
     }
 
     if (path === 'api/hq/domain' && method === 'POST') {
@@ -2136,6 +2273,12 @@
       return '(파일로 열면 주소가 만들어지지 않습니다)';
     }
     return location.origin + baseDir() + 'view.html?partner=' + id;
+  };
+  window.BW_DEMO_ROLE_URL = function (role) {
+    if (location.protocol !== 'http:' && location.protocol !== 'https:') {
+      return '(파일로 열면 주소가 만들어지지 않습니다)';
+    }
+    return location.origin + baseDir() + role + '/';
   };
   window.BW_DEMO_RIDER_MANIFEST = function (name) {
     try {
